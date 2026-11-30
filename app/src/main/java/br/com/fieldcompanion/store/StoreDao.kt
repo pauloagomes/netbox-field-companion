@@ -185,8 +185,9 @@ abstract class StoreDao {
      * killed), SQLite rolls back and the previous copy and its sync time stay.
      */
     @Transaction
-    open suspend fun replaceSite(rows: SiteRows) {
+    open suspend fun replaceSite(rows: SiteRows, afterDelete: (suspend () -> Unit)? = null) {
         deleteSite(rows.site.id)
+        afterDelete?.invoke()
         insertSite(rows.site)
         insertDevices(rows.devices)
         insertIps(rows.ips)

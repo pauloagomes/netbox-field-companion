@@ -4,6 +4,7 @@
 
 ### Fixed
 - Android emulator tests now check photo controls through the Activity’s Compose tree, accept normalized JPEGs without EXIF orientation, and expose the site image cleanup test to JUnit.
+- The Room rollback test now injects a write failure after removing a site’s previous rows and verifies that SQLite restores the entire saved copy and its sync time.
 
 ### Added (offline retry)
 - "Try to reconnect" on the offline banner and on the offline notes that block an action (ping, photos, the Offline sites catalog): one check of NetBox per tap (`GET status/` with the session's client, pin and token, 5 s at most), a progress indicator meanwhile (repeat taps ignored), and "Still can't reach NetBox" for 4 s on failure, announced by TalkBack. Reached, the online state turns true and screens reload as when the network comes back. No new polling. `ConnectionRetry` (core), `ConnectivityMonitor.checkNow`, `OfflineNote` / `RetryConnectionButton`. Tests: `ConnectionRetryTest`, `OfflineRetryScreenshotTest` (offline, checking, failed).

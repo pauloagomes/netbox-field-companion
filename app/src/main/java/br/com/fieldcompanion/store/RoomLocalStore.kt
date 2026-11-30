@@ -1,6 +1,7 @@
 package br.com.fieldcompanion.store
 
 import android.content.Context
+import androidx.annotation.VisibleForTesting
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
@@ -207,11 +208,14 @@ class RoomLocalStore(
         }
     }
 
-    override suspend fun replaceSite(snapshot: SiteSnapshot) {
+    override suspend fun replaceSite(snapshot: SiteSnapshot) = replaceSite(snapshot, afterDelete = null)
+
+    @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
+    internal suspend fun replaceSite(snapshot: SiteSnapshot, afterDelete: (suspend () -> Unit)?) {
         snapshot.validate() // reject before the transaction even starts
         val dao = dao()
         val oldFiles = dao.backgroundFilesOf(snapshot.site.id)
-        dao.replaceSite(Codecs.toRows(snapshot))
+        dao.replaceSite(Codecs.toRows(snapshot), afterDelete)
         // Committed. From here nothing may fail or be cancelled into "not saved": the old copy's
         // images that nothing refers to any more are removed best-effort; anything left over is
         // an orphan that the repository's reconciliation deletes later.
