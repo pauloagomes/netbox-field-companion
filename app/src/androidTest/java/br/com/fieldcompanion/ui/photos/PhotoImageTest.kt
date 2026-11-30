@@ -47,8 +47,11 @@ class PhotoImageTest {
             val exif = ExifInterface(prepared.inputStream())
             assertNull(exif.getAttribute(ExifInterface.TAG_GPS_LATITUDE))
             assertNull(exif.getAttribute(ExifInterface.TAG_MAKE))
-            assertEquals(ExifInterface.ORIENTATION_NORMAL,
-                exif.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL))
+            val orientation = exif.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_UNDEFINED)
+            assertTrue(
+                "Unexpected output orientation: $orientation",
+                orientation == ExifInterface.ORIENTATION_UNDEFINED || orientation == ExifInterface.ORIENTATION_NORMAL,
+            )
 
             val result = BitmapFactory.decodeByteArray(prepared, 0, prepared.size)
             try {

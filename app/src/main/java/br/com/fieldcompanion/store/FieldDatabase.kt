@@ -20,6 +20,6 @@ import androidx.room.RoomDatabase
     version = 3,
     exportSchema = true,
 )
-abstract class FieldDatabase : RoomDatabase() {
+internal abstract class FieldDatabase : RoomDatabase() {
     abstract fun dao(): StoreDao
 }
