@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- Android emulator tests now check photo controls through the Activity’s Compose tree, accept normalized JPEGs without EXIF orientation, and expose the site image cleanup test to JUnit.
+
 ### Added (offline retry)
 - "Try to reconnect" on the offline banner and on the offline notes that block an action (ping, photos, the Offline sites catalog): one check of NetBox per tap (`GET status/` with the session's client, pin and token, 5 s at most), a progress indicator meanwhile (repeat taps ignored), and "Still can't reach NetBox" for 4 s on failure, announced by TalkBack. Reached, the online state turns true and screens reload as when the network comes back. No new polling. `ConnectionRetry` (core), `ConnectivityMonitor.checkNow`, `OfflineNote` / `RetryConnectionButton`. Tests: `ConnectionRetryTest`, `OfflineRetryScreenshotTest` (offline, checking, failed).
 - Reachability checks are coordinated (`ReachabilityProbes`): each probe is numbered with the network it started on, and only the latest on the active network publishes, so a late result from the previous Wi-Fi, or one after the network was lost, is dropped. A tap during a running probe joins it. Taps within 2 s of the last check send nothing, and a new attempt cancels the previous failure timer. Tests: `ReachabilityProbesTest`, `ConnectionRetryTest`.

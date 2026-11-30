@@ -145,7 +145,7 @@ class RoomLocalStoreSecurityTest {
         }
     }
 
-    @Test fun removingASiteDeletesItsImagesOnly() = runBlocking {
+    @Test fun removingASiteDeletesItsImagesOnly(): Unit = runBlocking {
         val images = File(context.filesDir, "test-images-$tag").apply { mkdirs() }
         val plan = File(images, "22.png").apply { writeBytes(byteArrayOf(1)) }
         val outside = File(context.cacheDir, "not-ours-$tag.png").apply { writeBytes(byteArrayOf(1)) }
