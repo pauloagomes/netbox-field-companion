@@ -78,7 +78,7 @@ class RoomLocalStoreSecurityTest {
         // Device IDs can appear in multiple snapshots. Inject a write failure after the old
         // rows are removed to exercise SQLite rollback instead of relying on a key collision.
         val failure = runCatching {
-            store.replaceSite(Samples.siteB(syncedAt = 9_000)) {
+            store.replaceSiteForTest(Samples.siteB(syncedAt = 9_000)) {
                 assertNull("The old site has been deleted inside the transaction", store.site(Samples.SITE_B))
                 throw SimulatedReplacementFailure()
             }

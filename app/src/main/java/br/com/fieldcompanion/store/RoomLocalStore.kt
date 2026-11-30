@@ -211,11 +211,15 @@ class RoomLocalStore(
     override suspend fun replaceSite(snapshot: SiteSnapshot) = replaceSite(snapshot, afterDelete = null)
 
     @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
-    internal suspend fun replaceSite(snapshot: SiteSnapshot, afterDelete: (suspend () -> Unit)?) {
+    internal suspend fun replaceSiteForTest(snapshot: SiteSnapshot, afterDelete: suspend () -> Unit) =
+        replaceSite(snapshot, afterDelete)
+
+    private suspend fun replaceSite(snapshot: SiteSnapshot, afterDelete: (suspend () -> Unit)?) {
         snapshot.validate() // reject before the transaction even starts
         val dao = dao()
         val oldFiles = dao.backgroundFilesOf(snapshot.site.id)
-        dao.replaceSite(Codecs.toRows(snapshot), afterDelete)
+        val rows = Codecs.toRows(snapshot)
+        if (afterDelete == null) dao.replaceSite(rows) else dao.replaceSiteForTest(rows, afterDelete)
         // Committed. From here nothing may fail or be cancelled into "not saved": the old copy's
         // images that nothing refers to any more are removed best-effort; anything left over is
         // an orphan that the repository's reconciliation deletes later.

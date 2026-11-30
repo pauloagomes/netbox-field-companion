@@ -10,7 +10,7 @@ import br.com.fieldcompanion.data.local.InconsistentSiteCopy
 
 /** All SQL of the local store. Transactions make site replacement and work-list saves atomic. */
 @Dao
-abstract class StoreDao {
+internal abstract class StoreDao {
 
     /* ---------- work list ---------- */
 
@@ -185,7 +185,13 @@ abstract class StoreDao {
      * killed), SQLite rolls back and the previous copy and its sync time stay.
      */
     @Transaction
-    open suspend fun replaceSite(rows: SiteRows, afterDelete: (suspend () -> Unit)? = null) {
+    open suspend fun replaceSite(rows: SiteRows) = replaceSiteRows(rows, afterDelete = null)
+
+    @Transaction
+    internal open suspend fun replaceSiteForTest(rows: SiteRows, afterDelete: suspend () -> Unit) =
+        replaceSiteRows(rows, afterDelete)
+
+    private suspend fun replaceSiteRows(rows: SiteRows, afterDelete: (suspend () -> Unit)?) {
         deleteSite(rows.site.id)
         afterDelete?.invoke()
         insertSite(rows.site)
