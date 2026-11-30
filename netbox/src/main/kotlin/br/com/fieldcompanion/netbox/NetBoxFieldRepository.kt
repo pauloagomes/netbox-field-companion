@@ -729,7 +729,7 @@ class NetBoxFieldRepository(
         // copy sits next to the previous one until the swap).
         val counts = countsOf(siteId)
         // The same rule as the estimate on screen (DownloadSpace): unknown free space never passes.
-        val estimated = DownloadEstimates.estimate(siteId, counts, downloadPageSize).estimatedBytes
+        val estimated = DownloadEstimates.estimate(siteId, counts, downloadPageSize, maxBackgroundBytes = backgroundBound).estimatedBytes
         val needed = DownloadSpace.requiredFreeBytes(estimated)
         val free = runCatching { store.freeBytes() }.getOrNull()
         if (!DownloadSpace.fits(estimated, free)) {
@@ -887,6 +887,19 @@ class NetBoxFieldRepository(
         if (free == null || free < DownloadSpace.RESERVE_BYTES) throw OutOfSpace(DownloadSpace.RESERVE_BYTES, free)
     }
 
+    /**
+     * Before writing [bytes] more (a plan background): stops if that would take the phone below
+     * the reserve. The previous copy stays, as with [ensureReserve].
+     */
+    private suspend fun ensureRoomFor(bytes: Long) {
+        val free = runCatching { store.freeBytes() }.getOrNull()
+        val needed = DownloadSpace.RESERVE_BYTES + bytes
+        if (free == null || free < needed) throw OutOfSpace(needed, free)
+    }
+
+    /** Backgrounds are only downloaded with a place to keep them; each is at most [maxImageBytes]. */
+    private val backgroundBound: Long get() = if (planImages != null) maxImageBytes else 0
+
     /** Ends a download with [DownloadEvent.NotEnoughSpace] (after the staging is dropped). */
     private class OutOfSpace(val needed: Long, val free: Long?) : RuntimeException("Not enough free space")
 
@@ -998,7 +1011,10 @@ class NetBoxFieldRepository(
         if (siteId <= 0) throw FieldError.NotFound
         return metered(readLimits) {
             getObject("dcim/sites/$siteId/", SiteDto.serializer()) // 404 for a site the user can't see
-            DownloadEstimates.estimate(siteId, countsOf(siteId), pageSize, runCatching { store.freeBytes() }.getOrNull())
+            DownloadEstimates.estimate(
+                siteId, countsOf(siteId), pageSize, runCatching { store.freeBytes() }.getOrNull(),
+                maxBackgroundBytes = backgroundBound,
+            )
         }
     }
 
@@ -1044,6 +1060,7 @@ class NetBoxFieldRepository(
         val image = fetched as? NetBoxClient.ImageFetch.Image ?: return null
         // A small file can declare a huge bitmap: the header's size is checked before saving.
         if (!PlanImageLimits.accepts(image.type, image.bytes)) return null
+        ensureRoomFor(image.bytes.size.toLong()) // every write keeps the reserve, backgrounds too
         return PlanBackground.Image(files.save(siteId, plan.id, image.type, image.bytes).also { written += it })
     }
 
