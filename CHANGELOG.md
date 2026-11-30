@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Fixed (offline trace and downloads)
+- The background space check counts the encrypted file size (header, nonce and GCM tag), not the plain image. Test: `PlanBackgroundDownloadTest` at the exact limit. (#4)
+- Tracing offline from a front port on a branched cable keeps that port: from the origin, every split takes the branch that leads back to the port asked for (else the trace starts at that port), and the other branches are still announced. Test: `OfflineTraceTest`. (#3)
+- Saving a plan background keeps the 200 MiB reserve: free space is checked against the image size plus the reserve before each write, and below it the download stops and keeps the previous copy. The estimate counts each floor plan at the largest accepted background. Tests: `PlanBackgroundDownloadTest`. (#4)
+- From a front or rear port, the offline trace follows every pass-through port (front↔rear in a panel, rear↔rear over a cable) to the interfaces at both ends, with a loop guard, and starts at the lower-id end, so rear-to-rear panels no longer cut the path in half. Tests: `OfflineTraceTest`. (#3)
+- The trace screen asks the repository offline too, so a downloaded site shows its saved cable path (`OfflineTrace`) and only a site that is not downloaded says "Cable traces require access to NetBox". Tests: `OfflineTraceScreenshotTest` (screenshot `trace-offline`). (#2)
+
 ### Fixed
 - Android emulator tests now check photo controls through the Activity’s Compose tree, accept normalized JPEGs without EXIF orientation, and expose the site image cleanup test to JUnit.
 - The Room rollback test now injects a write failure after removing a site’s previous rows and verifies that SQLite restores the entire saved copy and its sync time.

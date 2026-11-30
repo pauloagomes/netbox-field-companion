@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import br.com.fieldcompanion.data.model.PortKind
+import br.com.fieldcompanion.data.FieldError
 import br.com.fieldcompanion.data.model.TraceStep
 import br.com.fieldcompanion.ui.Load
 import br.com.fieldcompanion.ui.LoadingRow
@@ -55,8 +56,14 @@ import br.com.fieldcompanion.ui.uLabel
 fun TraceScreen(portId: Long, kind: PortKind, onOpenDevice: (Long) -> Unit) {
     val repo = LocalRepository.current
     val online by repo.isOnline.collectAsState()
+    // The repository decides: online it asks NetBox, offline it follows the downloaded copy and
+    // throws Offline only when no saved copy has the port, which the screen shows as "needs NetBox".
     val trace by rememberLoad(portId, kind, online) {
-        if (online) repo.trace(portId, kind) else null
+        try {
+            repo.trace(portId, kind)
+        } catch (e: FieldError.Offline) {
+            if (online) throw e else null
+        }
     }
 
     when (val r = trace) {

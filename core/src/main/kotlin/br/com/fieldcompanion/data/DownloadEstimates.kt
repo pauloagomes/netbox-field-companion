@@ -27,7 +27,13 @@ object DownloadEstimates {
         pageSize: Int,
         freeBytes: Long? = null,
         millisPerRequest: Long = 800,
+        /**
+         * Upper bound per plan background (the largest image the download accepts): their real
+         * size is only known when downloaded, so the estimate counts each plan at this bound.
+         */
+        maxBackgroundBytes: Long = 0,
     ): DownloadEstimate {
+        require(maxBackgroundBytes >= 0)
         require(pageSize > 0)
         fun pages(n: Int) = (n + pageSize - 1) / pageSize
         val requests = FIXED_REQUESTS + listOf(
@@ -36,7 +42,8 @@ object DownloadEstimates {
         ).sumOf(::pages)
         val bytes = counts.devices * BYTES_PER_DEVICE + counts.racks * BYTES_PER_RACK + counts.ports * BYTES_PER_PORT +
             counts.cables * BYTES_PER_CABLE + counts.ipAddresses * BYTES_PER_IP + counts.locations * BYTES_PER_LOCATION +
-            counts.floorPlans * BYTES_PER_PLAN + counts.tiles * BYTES_PER_TILE
+            counts.floorPlans * BYTES_PER_PLAN + counts.tiles * BYTES_PER_TILE +
+            counts.floorPlans * maxBackgroundBytes
         return DownloadEstimate(siteId, counts, requests, bytes, requests * millisPerRequest, freeBytes)
     }
 }
