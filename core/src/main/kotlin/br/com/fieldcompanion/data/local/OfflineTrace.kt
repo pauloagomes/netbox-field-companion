@@ -27,7 +27,11 @@ object TraceText {
 /**
  * Follows a cable path through a saved copy, like NetBox's trace: port, cable, far port, and
  * through patch panels from a front port to its rear port (and back, by position). A trace from a
- * front or rear port starts at the interface its cable leads to, as NetBox's `paths/` does.
+ * front or rear port starts at an interface at one end of the path, as NetBox's `paths/` does:
+ * both directions are followed through every pass-through port (front↔rear inside a panel,
+ * rear↔rear over a cable) to the interfaces at the ends, and the one with the lower id is the
+ * origin, so every port of the path gives the same answer. (NetBox keeps the origin it created the
+ * path from; offline it is not known, so a fixed rule is used.)
  * It stops at an end without a cable, at a port outside the copy (named from the cable's
  * termination), at a loop, or after [MAX_HOPS]. Where the path splits (a cable with several far
  * ends, a front port with several rear positions), the first branch is followed and the step is
@@ -45,11 +49,49 @@ class OfflineTrace(
         return walk(origin)
     }
 
-    /** For a pass-through port: the interface reached through its own cable, if any. */
-    private suspend fun originOf(port: StoredPort): StoredPort? {
-        val far = farEnd(port) ?: return null
-        val next = connections.port(siteId, far.kind ?: return null, far.objectId) ?: return null
-        return next.takeIf { it.kind == PortKind.INTERFACE }
+    /**
+     * For a pass-through port: the interface at one end of its path. Both directions are followed
+     * through the chain of pass-through ports; the lower-id interface found is the origin.
+     */
+    private suspend fun originOf(port: StoredPort): StoredPort? =
+        listOfNotNull(interfaceToward(port, viaCable = true), interfaceToward(port, viaCable = false))
+            .minByOrNull { it.id }
+
+    /**
+     * Walks from [from] — first over its cable ([viaCable]) or first across its own mapping —
+     * alternating cable and pass-through mapping, until an interface. Null when the path ends
+     * without one (an open port, a port outside the copy) or loops.
+     */
+    private suspend fun interfaceToward(from: StoredPort, viaCable: Boolean): StoredPort? {
+        var port = from
+        var overCable = viaCable
+        var position: Int? = null
+        val visited = mutableSetOf(port.kind to port.id)
+        repeat(MAX_HOPS) {
+            val next = if (overCable) {
+                val far = farEnd(port) ?: return null
+                connections.port(siteId, far.kind ?: return null, far.objectId) ?: return null
+            } else {
+                when (port.kind) {
+                    PortKind.FRONT_PORT -> connections.mappingsOfFront(siteId, port.id).firstOrNull()?.let { m ->
+                        position = m.rearPosition
+                        connections.port(siteId, PortKind.REAR_PORT, m.rearPortId)
+                    }
+                    PortKind.REAR_PORT -> {
+                        val mappings = connections.mappingsOfRear(siteId, port.id)
+                        val m = mappings.firstOrNull { it.rearPosition == (position ?: 1) } ?: mappings.firstOrNull()
+                        position = null
+                        m?.let { connections.port(siteId, PortKind.FRONT_PORT, it.frontPortId) }
+                    }
+                    PortKind.INTERFACE -> port
+                } ?: return null
+            }
+            if (next.kind == PortKind.INTERFACE) return next
+            if (!visited.add(next.kind to next.id)) return null // a loop in the data
+            port = next
+            overCable = !overCable
+        }
+        return null
     }
 
     private suspend fun farEnd(port: StoredPort): CableTermination? {

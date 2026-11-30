@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Fixed (offline trace and downloads)
+- From a front or rear port, the offline trace follows every pass-through port (front↔rear in a panel, rear↔rear over a cable) to the interfaces at both ends, with a loop guard, and starts at the lower-id end, so rear-to-rear panels no longer cut the path in half. Tests: `OfflineTraceTest`. (#3)
 - The trace screen asks the repository offline too, so a downloaded site shows its saved cable path (`OfflineTrace`) and only a site that is not downloaded says "Cable traces require access to NetBox". Tests: `OfflineTraceScreenshotTest` (screenshot `trace-offline`). (#2)
 
 ### Added (offline retry)
