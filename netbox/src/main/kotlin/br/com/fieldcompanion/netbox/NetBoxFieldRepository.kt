@@ -1060,7 +1060,8 @@ class NetBoxFieldRepository(
         val image = fetched as? NetBoxClient.ImageFetch.Image ?: return null
         // A small file can declare a huge bitmap: the header's size is checked before saving.
         if (!PlanImageLimits.accepts(image.type, image.bytes)) return null
-        ensureRoomFor(image.bytes.size.toLong()) // every write keeps the reserve, backgrounds too
+        // Every write keeps the reserve, backgrounds too, counted at their encrypted size on disk.
+        ensureRoomFor(files.storedSize(image.bytes.size.toLong()))
         return PlanBackground.Image(files.save(siteId, plan.id, image.type, image.bytes).also { written += it })
     }
 

@@ -86,16 +86,25 @@ class PlanBackgroundDownloadTest {
             override suspend fun freeBytes(): Long = free
         }
         val png = FakeNetBox45.PNG
+        // What lands on disk is the encrypted file: header, nonce, image and GCM tag.
+        val stored = AesGcmPlanImageCipher.sealedSize(png.size.toLong())
+        assertTrue(stored > png.size)
+        var leftAtImage = DownloadSpace.RESERVE_BYTES + stored - 1 // one byte short of the file + reserve
         netbox.image = {
-            free = DownloadSpace.RESERVE_BYTES + png.size - 1 // one byte short of image + reserve
+            free = leftAtImage
             MockResponse().setHeader("Content-Type", "image/png").setBody(Buffer().write(png))
         }
         now = 2_000
         val r = repo(filling)
         val event = r.download(1) as DownloadEvent.NotEnoughSpace
-        assertEquals(DownloadSpace.RESERVE_BYTES + png.size, event.neededBytes)
+        assertEquals(DownloadSpace.RESERVE_BYTES + stored, event.neededBytes)
         assertEquals(before, inner.site(1))          // the previous copy stays
         assertEquals(beforeFiles, files())           // and no new image was written
+        // Exactly the encrypted size plus the reserve is enough.
+        free = 10L * 1024 * 1024 * 1024
+        leftAtImage = DownloadSpace.RESERVE_BYTES + stored
+        now = 3_000
+        assertTrue(r.download(1) is DownloadEvent.Completed)
         // The estimate includes a bound for the backgrounds: one plan × the largest accepted image.
         free = 10L * 1024 * 1024 * 1024
         val estimate = r.downloadEstimate(1)

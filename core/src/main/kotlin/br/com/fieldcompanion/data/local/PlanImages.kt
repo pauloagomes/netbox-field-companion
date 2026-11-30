@@ -129,11 +129,14 @@ class AesGcmPlanImageCipher(private val key: () -> SecretKey) {
         }
     }
 
-    private companion object {
-        const val TRANSFORMATION = "AES/GCM/NoPadding"
-        const val NONCE_BYTES = 12
-        const val TAG_BITS = 128
-        const val VERSION: Byte = 1
+    companion object {
+        private const val TRANSFORMATION = "AES/GCM/NoPadding"
+        private const val NONCE_BYTES = 12
+        private const val TAG_BITS = 128
+        private const val VERSION: Byte = 1
+
+        /** Size of [encrypt]'s output for [plainBytes]: header (2), nonce, ciphertext and tag. */
+        fun sealedSize(plainBytes: Long): Long = 2L + NONCE_BYTES + plainBytes + TAG_BITS / 8
     }
 }
 
@@ -156,12 +159,18 @@ interface PlanImageFiles {
      * saved, half-written `.part` files). Call it only while no download is writing.
      */
     suspend fun reconcile(referenced: Set<String>)
+
+    /** Bytes [save] writes for an image of [plainBytes] (the encrypted file is larger). */
+    fun storedSize(plainBytes: Long): Long = plainBytes
 }
 
 /** [PlanImageFiles] in [dir], encrypted with [cipher]. Each download gets new file names. */
 class DirectoryPlanImages(private val dir: File, private val cipher: AesGcmPlanImageCipher) : PlanImageFiles {
 
     private fun aad(siteId: Long, name: String) = "field-companion/plan-image/v1|$siteId|$name".toByteArray(Charsets.UTF_8)
+
+    /** Version byte, nonce length byte, nonce, ciphertext (same length as the image) and GCM tag. */
+    override fun storedSize(plainBytes: Long): Long = AesGcmPlanImageCipher.sealedSize(plainBytes)
 
     override suspend fun save(siteId: Long, floorPlanId: Long, type: PlanImageType, bytes: ByteArray): String = withContext(Dispatchers.IO) {
         require(PlanImageLimits.accepts(type, bytes)) { "Not a usable plan image" }

@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Fixed (offline trace and downloads)
+- The background space check counts the encrypted file size (header, nonce and GCM tag), not the plain image. Test: `PlanBackgroundDownloadTest` at the exact limit. (#4)
 - Tracing offline from a front port on a branched cable keeps that port: from the origin, every split takes the branch that leads back to the port asked for (else the trace starts at that port), and the other branches are still announced. Test: `OfflineTraceTest`. (#3)
 - Saving a plan background keeps the 200 MiB reserve: free space is checked against the image size plus the reserve before each write, and below it the download stops and keeps the previous copy. The estimate counts each floor plan at the largest accepted background. Tests: `PlanBackgroundDownloadTest`. (#4)
 - From a front or rear port, the offline trace follows every pass-through port (front↔rear in a panel, rear↔rear over a cable) to the interfaces at both ends, with a loop guard, and starts at the lower-id end, so rear-to-rear panels no longer cut the path in half. Tests: `OfflineTraceTest`. (#3)
