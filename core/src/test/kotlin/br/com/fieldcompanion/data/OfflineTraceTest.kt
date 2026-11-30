@@ -141,4 +141,38 @@ class OfflineTraceTest {
         val trace = OfflineTrace(store, 1) { id -> names[id]?.let { device(id, it) to null } }.trace(PortKind.FRONT_PORT, 20)
         assertTrue(trace.size <= 2 * OfflineTrace.MAX_HOPS) // it ends
     }
+
+    @Test fun aBranchedCableTracedFromEitherFrontPortKeepsThatPort() = runTest {
+        // SW-A Gi1 — cable C-100 — two front ports on the far side (PANEL-1 Port 1, PANEL-3 Port 1).
+        val store = InMemoryLocalStore()
+        val staging = store.stageSite(1)
+        staging.addPorts(listOf(
+            StoredPort(10, PortKind.INTERFACE, 1, "Gi1", 0, cableId = 100, cableEnd = "A"),
+            StoredPort(20, PortKind.FRONT_PORT, 2, "Port 1", 0, cableId = 100, cableEnd = "B"),
+            StoredPort(21, PortKind.REAR_PORT, 2, "Rear 1", 0),
+            StoredPort(50, PortKind.FRONT_PORT, 5, "Port 1", 0, cableId = 100, cableEnd = "B"),
+            StoredPort(51, PortKind.REAR_PORT, 5, "Rear 1", 0),
+        ))
+        staging.addCables(
+            listOf(StoredCable(100, "C-100")),
+            listOf(
+                CableTermination(100, "A", PortKind.INTERFACE, 10, 1, "SW-A", "Gi1"),
+                CableTermination(100, "B", PortKind.FRONT_PORT, 20, 2, "PANEL-1", "Port 1"),
+                CableTermination(100, "B", PortKind.FRONT_PORT, 50, 5, "PANEL-3", "Port 1"),
+            ),
+        )
+        staging.addPortMappings(listOf(PortMapping(20, 1, 21, 1), PortMapping(50, 1, 51, 1)))
+        val names = mapOf(1L to "SW-A", 2L to "PANEL-1", 5L to "PANEL-3")
+        staging.commit(SiteSnapshot(Site(1, "HQ", ""), 1_000, names.map { (id, n) -> device(id, n) },
+            racks = emptyList(), floorPlans = emptyList(), tiles = emptyList()))
+        val trace = OfflineTrace(store, 1) { id -> names[id]?.let { device(id, it) to null } }
+
+        val viaFirst = trace.trace(PortKind.FRONT_PORT, 20)
+        assertEquals(listOf("SW-A Gi1", "Cable C-100", "PANEL-1 Port 1 → Rear 1"), text(viaFirst))
+        val viaSecond = trace.trace(PortKind.FRONT_PORT, 50)
+        assertEquals(listOf("SW-A Gi1", "Cable C-100", "PANEL-3 Port 1 → Rear 1"), text(viaSecond)) // the port asked for stays
+        // The other branch is still announced.
+        assertTrue((viaFirst[1] as TraceStep.Cable).branchesAfter)
+        assertTrue((viaSecond[1] as TraceStep.Cable).branchesAfter)
+    }
 }

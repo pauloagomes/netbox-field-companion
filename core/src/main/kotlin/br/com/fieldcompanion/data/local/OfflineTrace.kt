@@ -45,24 +45,32 @@ class OfflineTrace(
 ) {
     suspend fun trace(kind: PortKind, portId: Long): List<TraceStep> {
         val start = connections.port(siteId, kind, portId) ?: return emptyList()
-        val origin = if (kind == PortKind.INTERFACE) start else originOf(start) ?: start
-        return walk(origin)
+        if (kind == PortKind.INTERFACE) return walk(start).steps
+        val (origin, route) = originOf(start) ?: return walk(start).steps
+        // From the origin, take at every split the branch that leads back to the port asked for.
+        val result = walk(origin, prefer = route + start.key)
+        // Should the rebuilt path still miss it, the port asked for is the origin.
+        return if (start.key in result.visited) result.steps else walk(start).steps
     }
 
+    private val StoredPort.key get() = kind to id
+
     /**
-     * For a pass-through port: the interface at one end of its path. Both directions are followed
-     * through the chain of pass-through ports; the lower-id interface found is the origin.
+     * For a pass-through port: the interface at one end of its path and the ports on the way to it.
+     * Both directions are followed through the chain of pass-through ports; the lower-id interface
+     * found is the origin (NetBox's own origin is not known offline; the rule is fixed so every port
+     * of a linear chain gives the same path).
      */
-    private suspend fun originOf(port: StoredPort): StoredPort? =
+    private suspend fun originOf(port: StoredPort): Pair<StoredPort, Set<Pair<PortKind, Long>>>? =
         listOfNotNull(interfaceToward(port, viaCable = true), interfaceToward(port, viaCable = false))
-            .minByOrNull { it.id }
+            .minByOrNull { it.first.id }
 
     /**
      * Walks from [from] — first over its cable ([viaCable]) or first across its own mapping —
      * alternating cable and pass-through mapping, until an interface. Null when the path ends
      * without one (an open port, a port outside the copy) or loops.
      */
-    private suspend fun interfaceToward(from: StoredPort, viaCable: Boolean): StoredPort? {
+    private suspend fun interfaceToward(from: StoredPort, viaCable: Boolean): Pair<StoredPort, Set<Pair<PortKind, Long>>>? {
         var port = from
         var overCable = viaCable
         var position: Int? = null
@@ -86,7 +94,7 @@ class OfflineTrace(
                     PortKind.INTERFACE -> port
                 } ?: return null
             }
-            if (next.kind == PortKind.INTERFACE) return next
+            if (next.kind == PortKind.INTERFACE) return next to visited
             if (!visited.add(next.kind to next.id)) return null // a loop in the data
             port = next
             overCable = !overCable
@@ -100,19 +108,25 @@ class OfflineTrace(
             .firstOrNull { it.end != port.cableEnd && it.kind != null }
     }
 
-    private suspend fun walk(origin: StoredPort): List<TraceStep> {
+    /** A walked path and every port it passed. */
+    private class Walk(val steps: List<TraceStep>, val visited: Set<Pair<PortKind, Long>>)
+
+    /** From [origin]; at a split, the branch through a port in [prefer] if any, else the first. */
+    private suspend fun walk(origin: StoredPort, prefer: Set<Pair<PortKind, Long>> = emptySet()): Walk {
         val steps = mutableListOf<TraceStep>()
         val visited = mutableSetOf<Pair<PortKind, Long>>()
+        val done = { Walk(steps, visited) }
         var current = origin
         var position: Int? = null
         var first = true
         repeat(MAX_HOPS) {
-            if (!visited.add(current.kind to current.id)) return steps
+            if (!visited.add(current.kind to current.id)) return done()
             val names = mutableListOf(current.name)
             var exit = current
             var splits = false
             when (current.kind) {
-                PortKind.FRONT_PORT -> connections.mappingsOfFront(siteId, current.id).also { splits = it.size > 1 }.firstOrNull()?.let { m ->
+                PortKind.FRONT_PORT -> connections.mappingsOfFront(siteId, current.id).also { splits = it.size > 1 }
+                    .let { all -> all.firstOrNull { (PortKind.REAR_PORT to it.rearPortId) in prefer } ?: all.firstOrNull() }?.let { m ->
                     connections.port(siteId, PortKind.REAR_PORT, m.rearPortId)?.let { rear ->
                         names += rear.name
                         exit = rear
@@ -125,7 +139,8 @@ class OfflineTrace(
                     val byPosition = mappings.filter { it.rearPosition == (position ?: 1) }
                     // Without a known position, several front ports are several paths: the first is shown.
                     splits = byPosition.size > 1 || (byPosition.isEmpty() && mappings.size > 1)
-                    val m = byPosition.firstOrNull() ?: mappings.firstOrNull()
+                    val candidates = byPosition.ifEmpty { mappings }
+                    val m = candidates.firstOrNull { (PortKind.FRONT_PORT to it.frontPortId) in prefer } ?: candidates.firstOrNull()
                     m?.let { connections.port(siteId, PortKind.FRONT_PORT, it.frontPortId) }?.let { front ->
                         names += front.name
                         exit = front
@@ -135,25 +150,25 @@ class OfflineTrace(
                 }
                 PortKind.INTERFACE -> Unit
             }
-            steps += endpoint(current.deviceId, null, names, first)?.copy(branchesAfter = splits) ?: return steps
+            steps += endpoint(current.deviceId, null, names, first)?.copy(branchesAfter = splits) ?: return done()
             first = false
-            if (current !== origin && exit === current && current.kind == PortKind.INTERFACE) return steps // reached the far end
-            val cableId = exit.cableId ?: return steps
-            val cable = connections.cable(siteId, cableId) ?: return steps
+            if (current !== origin && exit === current && current.kind == PortKind.INTERFACE) return done() // reached the far end
+            val cableId = exit.cableId ?: return done()
+            val cable = connections.cable(siteId, cableId) ?: return done()
             val farEnds = connections.terminations(siteId, cableId).filter { it.end != exit.cableEnd && it.kind != null }
-            val far = farEnds.firstOrNull()
+            val far = farEnds.firstOrNull { (it.kind!! to it.objectId) in prefer } ?: farEnds.firstOrNull()
             steps += TraceText.cable(cable.id, cable.label, cable.type, cable.length, cable.lengthUnit, cable.description, cable.color)
                 .copy(branchesAfter = farEnds.size > 1)
-            if (far == null) return steps
+            if (far == null) return done()
             val next = connections.port(siteId, far.kind!!, far.objectId)
             if (next == null) {
                 // Outside this copy: named from the cable, and the path ends here.
                 endpoint(far.deviceId, far.deviceName, listOfNotNull(far.portName), false)?.let(steps::add)
-                return steps
+                return done()
             }
             current = next
         }
-        return steps
+        return done()
     }
 
     private fun endpoint(deviceId: Long?, fallbackName: String?, ports: List<String>, isStart: Boolean): TraceStep.Endpoint? {
