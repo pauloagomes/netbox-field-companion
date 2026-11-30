@@ -1,17 +1,19 @@
 package br.com.fieldcompanion.ui.photos
 
 import android.graphics.Bitmap
-import android.graphics.Rect
-import android.os.SystemClock
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.printToString
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import br.com.fieldcompanion.R
 import br.com.fieldcompanion.data.FieldRepository
 import br.com.fieldcompanion.data.fake.FakeFieldRepository
@@ -25,11 +27,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class PhotoActivityOverlayTest {
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
     @Test fun previewControlsFitTheActivityAndBackCancels() {
         val image = PhotoVariant(testJpeg())
         assertActivityOverlay(R.string.photo_stamp_this_photo, R.string.photo_cancel, R.string.photo_send) { onBack ->
@@ -64,46 +69,48 @@ class PhotoActivityOverlayTest {
     }
 
     private fun assertActivityOverlay(vararg labels: Int, content: @Composable (() -> Unit) -> Unit) {
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val names = labels.map(instrumentation.targetContext::getString)
+        val activity = compose.activity
+        val names = labels.map(activity::getString)
         var backed = false
-        ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
-            scenario.onActivity { activity ->
-                activity.enableEdgeToEdge()
-                activity.setContent {
-                    FieldTheme {
-                        ActivityOverlayLayout {
-                            PresentActivityOverlay { content { backed = true } }
-                        }
-                    }
+        compose.activityRule.scenario.onActivity { it.enableEdgeToEdge() }
+        compose.setContent {
+            FieldTheme {
+                ActivityOverlayLayout {
+                    PresentActivityOverlay { content { backed = true } }
                 }
             }
+        }
 
-            var controls = emptyList<Rect>()
-            val deadline = SystemClock.uptimeMillis() + 5_000
-            do {
-                instrumentation.waitForIdleSync()
-                val root = instrumentation.uiAutomation.rootInActiveWindow
-                controls = names.mapNotNull { name ->
-                    root?.findAccessibilityNodeInfosByText(name)?.firstOrNull()?.let { node ->
-                        Rect().also(node::getBoundsInScreen)
-                    }
-                }
-                if (controls.size != names.size) SystemClock.sleep(50)
-            } while (controls.size != names.size && SystemClock.uptimeMillis() < deadline)
+        try {
+            val counts = names.associateWith { name -> compose.onAllNodes(hasText(name)).fetchSemanticsNodes().size }
+            val unmatched = counts.filterValues { it != 1 }
+            assertTrue("Expected one node per label. Missing or ambiguous labels (match counts): $unmatched", unmatched.isEmpty())
+            compose.onAllNodes(isDialog()).assertCountEquals(0)
+            val controls = names.associateWith { name ->
+                compose.onNode(hasText(name)).assertIsDisplayed().fetchSemanticsNode().boundsInWindow
+            }
 
-            scenario.onActivity { activity ->
-                assertTrue("The Activity shows all photo controls", controls.size == names.size)
+            compose.runOnIdle {
                 val decor = activity.window.decorView
-                val location = IntArray(2).also(decor::getLocationOnScreen)
-                val nav = requireNotNull(ViewCompat.getRootWindowInsets(decor))
-                    .getInsets(WindowInsetsCompat.Type.navigationBars())
-                val top = location[1]
-                val bottom = top + decor.height - nav.bottom
-                assertTrue("The photo controls are above the navigation bar", controls.all { it.top >= top && it.bottom <= bottom })
+                val insets = requireNotNull(ViewCompat.getRootWindowInsets(decor))
+                    .getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+                val left = insets.left
+                val top = insets.top
+                val right = decor.width - insets.right
+                val bottom = decor.height - insets.bottom
+                controls.forEach { (name, bounds) ->
+                    assertTrue(
+                        "$name bounds $bounds overlap system bars or cutout. Visible window: ($left, $top) to ($right, $bottom)",
+                        bounds.left >= left && bounds.top >= top && bounds.right <= right && bounds.bottom <= bottom,
+                    )
+                }
                 activity.onBackPressedDispatcher.onBackPressed()
                 assertTrue("Back closes the photo overlay", backed)
             }
+        } catch (failure: AssertionError) {
+            val hierarchy = runCatching { compose.onAllNodes(isRoot(), useUnmergedTree = true).printToString() }
+                .getOrElse { "Unavailable: ${it.message}" }
+            throw AssertionError("Expected photo controls: $names\n${failure.message}\nCompose hierarchy:\n$hierarchy", failure)
         }
     }
 

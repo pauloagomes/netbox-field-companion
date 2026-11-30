@@ -3,13 +3,13 @@ package br.com.fieldcompanion.store
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import br.com.fieldcompanion.data.local.Samples
-import br.com.fieldcompanion.data.model.Device
 import br.com.fieldcompanion.data.model.DeviceFilters
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -75,16 +75,23 @@ class RoomLocalStoreSecurityTest {
     @Test fun failedTransactionKeepsThePreviousCopy() = runBlocking {
         store.replaceSite(Samples.siteA(syncedAt = 1_000))
         store.replaceSite(Samples.siteB(syncedAt = 2_000))
-        // Valid on its own, but device 100 already belongs to site A: the insert fails inside the
-        // transaction, after site B's rows were deleted. SQLite must roll the delete back.
-        val clash = Samples.siteB(syncedAt = 9_000).let { s ->
-            s.copy(devices = s.devices + Device(Samples.ROUTER_A, "CLASH", Samples.ROUTER, Samples.SITE_B, null, null, primaryIp = null, assetTag = null))
+        // Device IDs can appear in multiple snapshots. Inject a write failure after the old
+        // rows are removed to exercise SQLite rollback instead of relying on a key collision.
+        val failure = runCatching {
+            store.replaceSiteForTest(Samples.siteB(syncedAt = 9_000)) {
+                assertNull("The old site has been deleted inside the transaction", store.site(Samples.SITE_B))
+                throw SimulatedReplacementFailure()
+            }
+        }.exceptionOrNull()
+        if (failure !is SimulatedReplacementFailure) {
+            throw AssertionError("Expected the injected failure after deleting the old site", failure)
         }
-        assertTrue(runCatching { store.replaceSite(clash) }.isFailure)
         assertEquals(Samples.siteB(2_000).normalized(), store.site(Samples.SITE_B))
         assertEquals(2_000L, store.downloads().single { it.siteId == Samples.SITE_B }.syncedAtMillis)
         assertEquals(1, store.searchDevices("SW-B-01", DeviceFilters(), 10, 0).total)
     }
+
+    private class SimulatedReplacementFailure : RuntimeException()
 
     @Test fun clearAllDeletesDatabaseKeyAndImages() = runBlocking {
         val images = File(context.filesDir, "test-images-$tag").apply { mkdirs() }
@@ -145,7 +152,7 @@ class RoomLocalStoreSecurityTest {
         }
     }
 
-    @Test fun removingASiteDeletesItsImagesOnly() = runBlocking {
+    @Test fun removingASiteDeletesItsImagesOnly(): Unit = runBlocking {
         val images = File(context.filesDir, "test-images-$tag").apply { mkdirs() }
         val plan = File(images, "22.png").apply { writeBytes(byteArrayOf(1)) }
         val outside = File(context.cacheDir, "not-ours-$tag.png").apply { writeBytes(byteArrayOf(1)) }
