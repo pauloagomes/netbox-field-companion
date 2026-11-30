@@ -1,0 +1,844 @@
+<title>NetBox Field Companion</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: one phone-width app column, sticky status header, sticky bottom tab bar; deliberately dark-only for low-light comms rooms and glare */
+:root {
+  --bg: #0B0F14; --surface: #151A21; --surface-2: #1C222B; --sunk: #11161C;
+  --line: #2A323D; --line-2: #3A4452;
+  --fg: #EEF2F6; --soft: #CDD5DF; --muted: #A3ADBA; --faint: #8E99A8;
+  --accent: #FFB020; --accent-ink: #1A1300; --accent-bg: #2A2110; --accent-soft: #FFCF70;
+  --ok: #34D399; --ok-bg: #0F2A1F; --ok-ink: #06251A; --ok-line: #1E3A2E;
+  --link: #60A5FA;
+  --ap: #A78BFA; --drop: #34D399; --flink: #818CF8; --warm: #FBBF24; --hot: #F87171;
+  --warn-bg: #17140D; --warn-line: #8A6A1F;
+  --off-bg: #3A2A08; --off-fg: #FFE2A3;
+  --font-ui: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-data: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --r-lg: 16px; --r-md: 12px;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-ui); font-size: 16px;
+  padding-left: max(0px, env(safe-area-inset-left, 0px)); padding-right: max(0px, env(safe-area-inset-right, 0px));
+  -webkit-font-smoothing: antialiased;
+}
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+* { box-sizing: border-box; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.mono { font-family: var(--font-data); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.app { max-width: 460px; margin: 0 auto; min-height: 100%; display: flex; flex-direction: column; background: var(--bg); border-inline: 1px solid var(--sunk); }
+.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg); }
+.offbar { display: flex; align-items: center; gap: 10px; padding: 11px max(16px, env(safe-area-inset-left, 0px)); background: var(--off-bg); color: var(--off-fg); font-size: 14px; font-weight: 600; }
+.bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 60px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.brand { font-size: 13px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
+.back { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin-left: -8px; padding: 0 8px; border: 0; background: none; color: var(--soft); font-size: 16px; font-weight: 500; border-radius: 10px; }
+.status { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 12px; border-radius: 999px; border: 0; font-size: 13px; font-weight: 600; }
+.status .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.status.on { background: var(--ok-bg); color: var(--ok); }
+.status.off { background: var(--off-bg); color: var(--off-fg); }
+
+main { flex: 1; display: flex; flex-direction: column; gap: 16px; padding-block: 4px 24px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1 { margin: 0; font-size: 30px; font-weight: 800; letter-spacing: -.025em; line-height: 1.1; text-wrap: balance; }
+h2 { margin: 0; font-size: 19px; font-weight: 700; }
+.sub { font-size: 15px; color: var(--muted); line-height: 1.4; }
+.eyebrow { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.row-between { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+
+.searchrow { display: flex; gap: 10px; }
+.search { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; height: 58px; padding: 0 14px; border-radius: 14px; background: var(--surface); border: 2px solid var(--line-2); }
+.search:focus-within { border-color: var(--accent); }
+.search input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; font-family: var(--font-data); font-size: 17px; }
+.search input::placeholder { font-family: var(--font-ui); color: var(--faint); font-size: 15px; }
+.clear { width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--surface-2); color: var(--soft); }
+.scan { width: 58px; height: 58px; flex: none; display: grid; place-items: center; border: 0; border-radius: 14px; background: var(--accent); color: var(--accent-ink); }
+
+.filters { display: flex; gap: 8px; flex-wrap: wrap; }
+.pill { position: relative; display: inline-flex; align-items: center; min-height: 44px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); }
+.pill.set { border-color: var(--accent); background: var(--accent-bg); color: var(--accent-soft); }
+.pill select { appearance: none; -webkit-appearance: none; border: 0; background: transparent; min-height: 44px; padding: 0 36px 0 14px; font-size: 15px; font-weight: 500; }
+.pill svg { position: absolute; right: 12px; pointer-events: none; }
+.pill option { background: var(--surface); color: var(--fg); }
+
+.list { display: flex; flex-direction: column; gap: 10px; }
+.card { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 84px; padding: 12px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); text-align: left; }
+.card:hover { border-color: var(--line-2); }
+.badge { width: 46px; height: 46px; flex: none; display: grid; place-items: center; border-radius: 10px; background: var(--surface-2); color: var(--accent); font: 600 14px var(--font-data); }
+.stack { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.name { font-size: 17px; font-weight: 700; overflow-wrap: anywhere; }
+.meta { font: 400 13px var(--font-data); color: var(--muted); overflow-wrap: anywhere; }
+.loc { font-size: 14px; font-weight: 500; color: var(--soft); }
+.loc.miss { color: var(--accent); }
+.chev { flex: none; color: var(--muted); }
+
+.empty { padding: 28px 18px; border-radius: var(--r-lg); border: 1.5px dashed var(--line-2); text-align: center; color: var(--muted); font-size: 15px; line-height: 1.5; }
+.empty strong { color: var(--fg); }
+
+.sites { display: flex; gap: 8px; flex-wrap: wrap; }
+.site-tag { display: inline-flex; flex-direction: column; gap: 1px; padding: 8px 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); }
+.site-tag b { font-size: 15px; }
+.site-tag span { font-size: 12px; color: var(--muted); }
+.site-tag span.stale { color: var(--accent-soft); }
+
+.chip { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px; background: var(--surface-2); color: var(--soft); font-size: 14px; font-weight: 600; }
+.where { display: flex; gap: 14px; padding: 16px; border-radius: var(--r-lg); background: var(--surface); border: 1px solid var(--line); }
+.mini-rack { width: 44px; flex: none; display: flex; flex-direction: column; gap: 2px; padding: 4px; border-radius: 6px; background: var(--bg); border: 1px solid var(--line); }
+.mini-rack i { height: 6px; border-radius: 1px; background: var(--line); }
+.mini-rack i.fill { background: var(--line-2); }
+.mini-rack i.me { background: var(--accent); }
+.where .big { font-size: 24px; font-weight: 800; }
+.where .u { font-size: 19px; font-weight: 700; color: var(--accent); }
+.where.miss { border: 1.5px dashed var(--warn-line); background: var(--warn-bg); }
+
+.actions { display: flex; gap: 10px; }
+.btn { flex: 1; min-height: 52px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 14px; border-radius: var(--r-md); border: 1px solid var(--line-2); background: var(--surface); font-size: 16px; font-weight: 600; }
+.btn.primary { border: 0; background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.btn.go { border: 0; background: var(--ok); color: var(--ok-ink); font-weight: 700; }
+.btn.added { border-color: var(--ok-line); background: var(--ok-bg); color: var(--ok); }
+.btn.icon { flex: none; width: 52px; padding: 0; }
+.btn.sm { flex: none; min-height: 44px; font-size: 14px; }
+.btn[disabled] { opacity: .5; cursor: default; }
+
+.iface { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 66px; padding: 10px 14px; border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--line); text-align: left; }
+.iface .port { width: 74px; flex: none; font: 600 15px var(--font-data); }
+.iface .peer { font-size: 16px; font-weight: 600; color: var(--link); overflow-wrap: anywhere; }
+.iface .via { font-size: 13px; color: var(--muted); }
+.iface.undoc { background: var(--warn-bg); border: 1.5px dashed var(--warn-line); }
+.iface.undoc .peer { color: var(--accent); }
+.note { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: var(--r-md); border: 1.5px dashed var(--line-2); color: var(--soft); font-size: 14px; line-height: 1.4; }
+
+.trace { display: flex; flex-direction: column; }
+.hop { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px; border-radius: var(--r-lg); background: var(--surface); border: 1px solid var(--line); text-align: left; }
+.hop.start { border: 2px solid var(--accent); }
+.hop .num { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--surface-2); font-weight: 700; }
+.hop.start .num { background: var(--accent); color: var(--accent-ink); }
+.hop .port { font: 600 15px var(--font-data); color: var(--accent); }
+.cable { display: flex; align-items: center; gap: 14px; height: 60px; padding-left: 32px; }
+.cable .wire { width: 5px; height: 100%; border-radius: 3px; }
+.cable b { font: 600 14px var(--font-data); }
+.cable span { display: block; font-size: 13px; color: var(--muted); }
+.endnote { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: var(--r-md); background: var(--sunk); color: var(--muted); font-size: 14px; }
+
+.dl { display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); }
+.dl .stack b { font-size: 15px; }
+.dl .stack span { font-size: 13px; color: var(--muted); }
+.spin { width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid var(--line-2); border-top-color: var(--accent); animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.elev { display: flex; flex-direction: column; gap: 3px; padding: 8px; border-radius: var(--r-md); background: var(--sunk); border: 1px solid var(--line); }
+.unit { display: flex; align-items: stretch; gap: 8px; width: 100%; padding: 0; border: 0; background: none; text-align: left; }
+.unit .ul { width: 56px; flex: none; display: flex; align-items: center; justify-content: flex-end; font: 400 12px var(--font-data); color: var(--faint); font-variant-numeric: tabular-nums; }
+.unit .blk { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 0 10px; border-radius: 5px; background: var(--surface-2); border: 1px solid var(--line-2); font-size: 14px; font-weight: 600; }
+.unit .blk small { margin-left: auto; font-size: 12px; font-weight: 500; color: var(--muted); white-space: nowrap; }
+.unit.free .blk { background: transparent; border: 1px dashed var(--line); color: var(--faint); font-weight: 400; }
+.unit.me .blk { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 800; }
+.unit.me .blk small { color: var(--accent-ink); }
+
+.progress { height: 8px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.progress div { height: 100%; border-radius: 999px; background: var(--ok); transition: width .3s; }
+.wl { display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: var(--r-lg); background: var(--surface); border: 1px solid var(--line); }
+.wl.done { border-color: var(--ok-line); }
+.wl .head { display: flex; align-items: flex-start; gap: 12px; }
+.wl .open { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; padding: 0; border: 0; background: none; text-align: left; }
+.wl.done .name { color: var(--muted); }
+.state { flex: none; display: inline-flex; align-items: center; min-height: 28px; padding: 0 10px; border-radius: 999px; font-size: 13px; font-weight: 700; }
+.state.todo { background: var(--accent-bg); color: var(--accent-soft); }
+.state.ok { background: var(--ok-bg); color: var(--ok); }
+
+nav.tabs { position: sticky; bottom: 0; z-index: 5; display: flex; border-top: 1px solid var(--line); background: var(--sunk); padding-bottom: env(safe-area-inset-bottom, 0px); }
+nav.tabs button { flex: 1; min-height: 72px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 0; background: none; color: var(--muted); font-size: 13px; font-weight: 600; }
+nav.tabs button[aria-current="page"] { color: var(--accent); }
+.ico { position: relative; display: flex; }
+.count { position: absolute; top: -6px; right: -13px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: 12px; font-weight: 800; display: grid; place-items: center; }
+
+.mapwrap { position: relative; }
+.mapbox { height: 460px; overflow: auto; border-radius: var(--r-lg); background: var(--sunk); border: 1px solid var(--line); overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.mapbox svg { display: block; min-width: 100%; height: auto; }
+.zoom { position: absolute; top: 10px; right: 10px; z-index: 2; display: flex; flex-direction: column; gap: 6px; }
+.zoom button { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; border: 1px solid var(--line-2); background: var(--surface); font-size: 22px; font-weight: 700; line-height: 1; }
+.zoom button[disabled] { opacity: .4; cursor: default; }
+.room rect { fill: var(--surface); stroke: var(--line-2); stroke-width: 2; }
+.room text { fill: var(--faint); font: 600 11px var(--font-ui); letter-spacing: .02em; }
+.room.corridor rect { fill: var(--bg); stroke-dasharray: 4 4; }
+.mk { cursor: pointer; outline: none; }
+.mk .hit { fill: transparent; }
+.mk:focus-visible .hit { stroke: var(--accent); stroke-width: 3; }
+.mk .rk { fill: var(--surface-2); stroke: var(--soft); stroke-width: 2; }
+.mk .rkt { fill: var(--fg); font: 600 10px var(--font-data); }
+.mk .body { fill: var(--ap); }
+.mk .glyph { fill: none; stroke: var(--bg); stroke-width: 2; stroke-linecap: round; }
+.mk .gdot { fill: var(--bg); }
+.mk .lbl { fill: var(--soft); font: 600 9.5px var(--font-data); paint-order: stroke; stroke: var(--sunk); stroke-width: 3px; }
+.mk.sel .rk { fill: var(--accent); stroke: var(--accent); }
+.mk.sel .rkt { fill: var(--accent-ink); }
+.mk.sel .body { fill: var(--accent); }
+.mk.sel .lbl { fill: var(--accent); }
+.pulse { fill: none; stroke: var(--accent); stroke-width: 3; transform-box: fill-box; transform-origin: center; animation: pulse 1.6s ease-out infinite; }
+@keyframes pulse { from { transform: scale(1); opacity: .9; } to { transform: scale(2.6); opacity: 0; } }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 12px; height: 12px; border-radius: 3px; background: var(--surface-2); border: 2px solid var(--soft); }
+.legend i.ap { border-radius: 50%; background: var(--ap); border: 0; }
+.legend i.dp { background: var(--drop); border: 0; }
+.legend i.lk { background: transparent; border: 2px solid var(--flink); }
+.legend i.pl { background: transparent; border: 2px dashed var(--muted); }
+.gridline { fill: none; stroke: var(--line); stroke-width: .6; opacity: .55; }
+.st rect { fill: rgb(96 165 250 / .14); stroke: var(--link); stroke-width: 1.2; }
+.st.door rect { fill: rgb(52 211 153 / .18); stroke: var(--drop); }
+.st text { fill: var(--soft); font: 600 9px var(--font-data); }
+.mk .heat { stroke: none; }
+.mk .lk { fill: rgb(129 140 248 / .18); stroke: var(--flink); stroke-width: 2; }
+.mk .lkg { fill: none; stroke: var(--flink); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.mk .dp { fill: var(--drop); }
+.mk .ot { fill: var(--surface-2); stroke: var(--soft); stroke-width: 1.5; }
+.mk.sel .dp, .mk.sel .ot, .mk.sel .lk { fill: var(--accent); stroke: var(--accent); }
+.mk.sel .lkg { stroke: var(--accent-ink); }
+.mk.planned .body, .mk.planned .ot, .mk.planned .dp { fill: transparent; stroke: var(--muted); stroke-width: 2; stroke-dasharray: 3 3; }
+.mk.planned .glyph { stroke: var(--muted); }
+.mk.planned .gdot { fill: var(--muted); }
+.mk.planned .lbl { fill: var(--muted); font-style: italic; }
+.legend i.sel { border-radius: 50%; background: var(--accent); border: 0; }
+.picked { display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: var(--r-lg); background: var(--surface); border: 1px solid var(--line); }
+
+.fullbar { display: none; }
+.mapwrap.full { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; background: var(--bg);
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+.mapwrap.full .fullbar { display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 6px 12px; border-bottom: 1px solid var(--line); background: var(--sunk); }
+.fullbar .pill { flex: 1; min-width: 0; }
+.fullbar .pill select { width: 100%; text-overflow: ellipsis; }
+.mapwrap.full .mapbox { flex: 1; height: auto; border: 0; border-radius: 0; }
+.mapwrap.full .zoom { top: calc(env(safe-area-inset-top, 0px) + 76px); right: calc(env(safe-area-inset-right, 0px) + 12px); }
+.mapwrap.full .sheet { position: absolute; left: calc(env(safe-area-inset-left, 0px) + 12px); right: calc(env(safe-area-inset-right, 0px) + 12px); bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); box-shadow: 0 12px 32px rgb(0 0 0 / .55); }
+.mapwrap.full .sheet.note { background: var(--surface); }
+.zoom .sep { height: 6px; }
+body.locked { overflow: hidden; }
+
+.toast { position: fixed; left: 50%; bottom: calc(88px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 40; width: min(420px, calc(100% - 32px)); display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 16px; border-radius: 14px; background: var(--fg); color: var(--bg); font-size: 15px; font-weight: 600; box-shadow: 0 10px 30px rgb(0 0 0 / .45); }
+.toast button { margin-left: auto; min-height: 40px; padding: 0 12px; border: 0; border-radius: 10px; background: var(--bg); color: var(--accent); font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+
+<div class="app">
+  <div class="top" id="top"></div>
+  <main id="main" aria-live="polite"></main>
+  <nav class="tabs" id="tabs" aria-label="Main"></nav>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+(function () {
+  // ---------- Sample NetBox data (prototype) ----------
+  const SITES = {
+    'HQ': { area: '1st floor comms room' },
+    'Downtown Branch': { area: 'Ground floor IT closet' },
+    'Warehouse': { area: 'Loading dock cabinet' }
+  };
+  // netbox-map: FloorPlan (site, location, name, grid_width × grid_height tiles of tile_size px).
+  // `rooms` stands in for the plan's background_image (a blueprint drawn behind the tiles).
+  const MAPS = [
+    { id: 'hq1', site: 'HQ', location: '1st floor', name: '1st floor', grid_width: 20, grid_height: 26, tile_size: 20, rooms: [
+      { label: 'Reception', x: 20, y: 20, w: 150, h: 120 },
+      { label: 'Comms room', x: 180, y: 20, w: 200, h: 120 },
+      { label: 'Corridor', x: 20, y: 150, w: 360, h: 50, corridor: true },
+      { label: 'Open office', x: 20, y: 210, w: 240, h: 290 },
+      { label: 'Meeting room A', x: 270, y: 210, w: 110, h: 140 },
+      { label: 'Storage', x: 270, y: 360, w: 110, h: 140 } ] },
+    { id: 'hq2', site: 'HQ', location: '2nd floor', name: '2nd floor', grid_width: 20, grid_height: 26, tile_size: 20, rooms: [
+      { label: 'Open office', x: 20, y: 20, w: 250, h: 300 },
+      { label: 'Meeting room B', x: 280, y: 20, w: 100, h: 140 },
+      { label: 'Meeting room C', x: 280, y: 170, w: 100, h: 150 },
+      { label: 'Corridor', x: 20, y: 330, w: 360, h: 50, corridor: true },
+      { label: 'Kitchen', x: 20, y: 390, w: 180, h: 110 },
+      { label: 'Print room', x: 210, y: 390, w: 170, h: 110 } ] },
+    { id: 'db0', site: 'Downtown Branch', location: 'Ground floor', name: 'Ground floor', grid_width: 20, grid_height: 26, tile_size: 20, rooms: [
+      { label: 'Shop floor', x: 20, y: 20, w: 360, h: 320 },
+      { label: 'IT closet', x: 20, y: 350, w: 150, h: 150 },
+      { label: 'Back office', x: 180, y: 350, w: 200, h: 150 } ] }
+  ];
+  const mapById = Object.fromEntries(MAPS.map(m => [m.id, m]));
+  const mapName = m => m.site + ' · ' + m.name;
+  // netbox-map: FloorPlanTile. x_position/y_position/width/height are grid cells; the assigned object is a
+  // dcim.rack, dcim.device or dcim.frontport (a wall drop), or nothing for a marker-only tile.
+  const T = (id, floorplan, tile_type, x, y, w, h, extra) => Object.assign({ id, floorplan, tile_type, x_position: x, y_position: y, width: w, height: h, status: 'active', orientation: 0, label: '', assigned_object_type: null, assigned_object_id: null, linked_floorplan: null }, extra);
+  const TILES = [
+    T(101, 'hq1', 'rack', 10, 3, 4, 2, { assigned_object_type: 'dcim.rack', assigned_object_id: 'cr01' }),
+    T(102, 'hq1', 'rack', 14, 3, 4, 2, { assigned_object_type: 'dcim.rack', assigned_object_id: 'cr02' }),
+    T(103, 'hq1', 'cooling', 10, 5, 3, 1, { label: 'CRAC-1' }),
+    T(104, 'hq1', 'door', 15, 6, 2, 1),
+    T(105, 'hq1', 'ap', 5, 16, 1, 1, { assigned_object_type: 'dcim.device', assigned_object_id: 'ap1' }),
+    T(106, 'hq1', 'ap', 16, 14, 1, 1, { assigned_object_type: 'dcim.device', assigned_object_id: 'ap2' }),
+    T(107, 'hq1', 'drop', 1, 13, 1, 1, { label: 'D-1A-07', assigned_object_type: 'dcim.frontport', assigned_object_id: { dev: 'ppa1', port: 'Port 7' } }),
+    T(108, 'hq1', 'drop', 18, 12, 1, 1, { label: 'D-1M-02', assigned_object_type: 'dcim.frontport', assigned_object_id: { dev: 'ppa1', port: 'Port 9' } }),
+    T(109, 'hq1', 'floorplan_link', 1, 8, 2, 2, { label: 'Stairs', linked_floorplan: 'hq2' }),
+    T(201, 'hq2', 'ap', 4, 5, 1, 1, { assigned_object_type: 'dcim.device', assigned_object_id: 'ap3' }),
+    T(202, 'hq2', 'ap', 10, 12, 1, 1, { assigned_object_type: 'dcim.device', assigned_object_id: 'ap4' }),
+    T(203, 'hq2', 'ap', 15, 4, 1, 1, { label: 'AP-2FLOOR-06', status: 'planned' }),
+    T(204, 'hq2', 'floorplan_link', 1, 16, 2, 2, { label: 'Stairs', linked_floorplan: 'hq1' }),
+    T(205, 'hq2', 'printer', 12, 21, 1, 1, { label: 'PRN-2F-01' }),
+    T(301, 'db0', 'rack', 2, 20, 4, 2, { assigned_object_type: 'dcim.rack', assigned_object_id: 'db02' }),
+    T(302, 'db0', 'ap', 10, 8, 1, 1, { assigned_object_type: 'dcim.device', assigned_object_id: 'apb1' }),
+    T(303, 'db0', 'drop', 17, 2, 1, 1, { label: 'D-SF-01', assigned_object_type: 'dcim.frontport', assigned_object_id: { dev: 'swb1', port: 'Gi0/5' } })
+  ];
+  const tileById = Object.fromEntries(TILES.map(t => [t.id, t]));
+  const tileFor = (type, id) => TILES.find(t => t.assigned_object_type === type && t.assigned_object_id === id);
+  const RACKS = [
+    { id: 'cr01', name: 'Core Rack 01', site: 'HQ', height: 42 },
+    { id: 'cr02', name: 'Core Rack 02', site: 'HQ', height: 42 },
+    { id: 'db02', name: 'Rack 02', site: 'Downtown Branch', height: 24 },
+    { id: 'wha', name: 'Rack A', site: 'Warehouse', height: 12 }
+  ];
+  const ABBR = { Router: 'RT', Switch: 'SW', Firewall: 'FW', Server: 'SV', 'Patch panel': 'PP', 'Access point': 'AP', 'Cable manager': 'CM', ONT: 'ON' };
+  const n = (dev, port, start) => ({ k: 'node', dev, port, start });
+  const c = (label, desc, color) => ({ k: 'cable', label, desc, color });
+  const TRACE_R100 = [n('r100', 'Gi0/0', true), c('Cable C-0412', 'Cat6 blue · 2 m', '#60A5FA'), n('ppa3', 'Port 12 · rear → front'), c('Cable C-0388', 'Cat6 blue · 1 m', '#60A5FA'), n('swc1', 'Gi1/0/48')];
+  const DEVICES = [
+    { id: 'r100', name: 'Router 100', type: 'Router', site: 'HQ', rack: 'cr01', u: 40, size: 1, ip: '10.20.1.1', tag: 'PAT-004512', face: 'front',
+      ifaces: [
+        { name: 'Gi0/0', peer: 'SW-CORE-01 · Gi1/0/48', via: 'via PP-A-03 port 12 · cable C-0412', path: TRACE_R100 },
+        { name: 'Gi0/1', peer: 'ONT-ISP · LAN1', via: 'Direct · cable C-0390', path: [n('r100', 'Gi0/1', true), c('Cable C-0390', 'Cat6 yellow · 3 m', '#FFB020'), n('ont', 'LAN1')] },
+        { name: 'Gi0/2' }, { name: 'Gi0/3' }
+      ] },
+    { id: 'swc1', name: 'SW-CORE-01', type: 'Switch', site: 'HQ', rack: 'cr01', u: 36, size: 1, ip: '10.20.1.2', tag: 'PAT-004513', face: 'front',
+      ifaces: [
+        { name: 'Gi1/0/1', peer: 'SRV-VIRT-01 · eth0', via: 'Direct · cable C-0401', path: [n('swc1', 'Gi1/0/1', true), c('Cable C-0401', 'Cat6 grey · 1 m', '#A3ADBA'), n('srv1', 'eth0')] },
+        { name: 'Gi1/0/2' },
+        { name: 'Gi1/0/48', peer: 'Router 100 · Gi0/0', via: 'via PP-A-03 port 12 · cable C-0388', path: TRACE_R100.slice().reverse().map((s, i) => s.k === 'node' ? Object.assign({}, s, { start: i === 0 }) : s) }
+      ] },
+    { id: 'swc2', name: 'SW-CORE-02', type: 'Switch', site: 'HQ', rack: 'cr01', u: 38, size: 1, ip: '10.20.1.3', tag: 'PAT-004514', face: 'front', ifaces: [{ name: 'Gi1/0/1' }, { name: 'Gi1/0/2' }] },
+    { id: 'srv1', name: 'SRV-VIRT-01', type: 'Server', site: 'HQ', rack: 'cr01', u: 32, size: 2, ip: '10.20.1.20', tag: 'PAT-004601', face: 'front',
+      ifaces: [{ name: 'eth0', peer: 'SW-CORE-01 · Gi1/0/1', via: 'Direct · cable C-0401', path: [n('srv1', 'eth0', true), c('Cable C-0401', 'Cat6 grey · 1 m', '#A3ADBA'), n('swc1', 'Gi1/0/1')] }, { name: 'eth1' }, { name: 'iDRAC' }] },
+    { id: 'cm1', name: 'Cable manager', type: 'Cable manager', site: 'HQ', rack: 'cr01', u: 24, size: 1, ip: '', tag: '—', face: 'front', ifaces: [] },
+    { id: 'ppa3', name: 'PP-A-03', type: 'Patch panel', site: 'HQ', rack: 'cr01', u: 20, size: 1, ip: '', tag: 'PAT-004620', face: 'front', ifaces: [{ name: 'Port 12', peer: 'Router 100 ↔ SW-CORE-01', via: 'Rear C-0412 · front C-0388', path: TRACE_R100 }] },
+    { id: 'ppa2', name: 'PP-A-02', type: 'Patch panel', site: 'HQ', rack: 'cr01', u: 19, size: 1, ip: '', tag: 'PAT-004619', face: 'front', ifaces: [] },
+    { id: 'ppa1', name: 'PP-A-01', type: 'Patch panel', site: 'HQ', rack: 'cr01', u: 18, size: 1, ip: '', tag: 'PAT-004618', face: 'front', ifaces: [] },
+    { id: 'ont', name: 'ONT-ISP', type: 'ONT', site: 'HQ', rack: 'cr02', u: 30, size: 1, ip: '', tag: 'ISP-OWNED', face: 'front', ifaces: [{ name: 'LAN1', peer: 'Router 100 · Gi0/1', via: 'Direct · cable C-0390', path: [n('ont', 'LAN1', true), c('Cable C-0390', 'Cat6 yellow · 3 m', '#FFB020'), n('r100', 'Gi0/1')] }] },
+    { id: 'fw1', name: 'FW-EDGE-01', type: 'Firewall', site: 'HQ', rack: 'cr02', u: 22, size: 1, ip: '10.20.1.254', tag: 'PAT-004700', face: 'front', ifaces: [{ name: 'port1' }, { name: 'port2' }] },
+    { id: 'ap1', name: 'AP-1FLOOR-01', type: 'Access point', site: 'HQ', rack: null, ip: '10.20.1.41', tag: 'PAT-005201',
+      ifaces: [{ name: 'eth0', peer: 'SW-CORE-01 · Gi1/0/2', via: 'via PP-A-01 port 4 · cable C-0510', path: [n('ap1', 'eth0', true), c('Cable C-0510', 'Cat6 white · 25 m, ceiling run', '#CDD5DF'), n('ppa1', 'Port 4 · rear → front'), c('Cable C-0511', 'Cat6 blue · 1 m', '#60A5FA'), n('swc1', 'Gi1/0/2')] }] },
+    { id: 'ap2', name: 'AP-1FLOOR-02', type: 'Access point', site: 'HQ', rack: null, ip: '10.20.1.42', tag: 'PAT-005202', ifaces: [{ name: 'eth0' }] },
+    { id: 'ap3', name: 'AP-2FLOOR-03', type: 'Access point', site: 'HQ', rack: null, ip: '10.20.1.43', tag: 'PAT-005203', ifaces: [{ name: 'eth0' }] },
+    { id: 'ap4', name: 'AP-2FLOOR-04', type: 'Access point', site: 'HQ', rack: null, u: null, size: 1, ip: '10.20.1.45', tag: 'PAT-005210', ifaces: [{ name: 'eth0' }] },
+    { id: 'ap5', name: 'AP-2FLOOR-05', type: 'Access point', site: 'HQ', rack: null, ip: '10.20.1.46', tag: 'PAT-005211', ifaces: [{ name: 'eth0' }] },
+    { id: 'apb1', name: 'AP-BR-01', type: 'Access point', site: 'Downtown Branch', rack: null, ip: '10.30.0.41', tag: 'PAT-007740', ifaces: [{ name: 'eth0' }] },
+    { id: 'fw2', name: 'FW-EDGE-02', type: 'Firewall', site: 'Downtown Branch', rack: 'db02', u: 14, size: 1, ip: '10.30.0.254', tag: 'PAT-007731', face: 'front', ifaces: [{ name: 'port1', peer: 'SW-BR-01 · Gi0/24', via: 'Direct · cable D-0102', path: [n('fw2', 'port1', true), c('Cable D-0102', 'Cat6 blue · 1 m', '#60A5FA'), n('swb1', 'Gi0/24')] }, { name: 'port2' }] },
+    { id: 'swb1', name: 'SW-BR-01', type: 'Switch', site: 'Downtown Branch', rack: 'db02', u: 12, size: 1, ip: '10.30.0.2', tag: 'PAT-007732', face: 'front', ifaces: [{ name: 'Gi0/24', peer: 'FW-EDGE-02 · port1', via: 'Direct · cable D-0102', path: [n('swb1', 'Gi0/24', true), c('Cable D-0102', 'Cat6 blue · 1 m', '#60A5FA'), n('fw2', 'port1')] }] },
+    { id: 'sww1', name: 'SW-WH-01', type: 'Switch', site: 'Warehouse', rack: 'wha', u: 10, size: 1, ip: '10.40.0.2', tag: 'PAT-008100', face: 'front', ifaces: [{ name: 'Gi0/1' }] }
+  ];
+  const byId = Object.fromEntries(DEVICES.map(d => [d.id, d]));
+  const rackById = Object.fromEntries(RACKS.map(r => [r.id, r]));
+  const TYPES = [...new Set(DEVICES.map(d => d.type))].sort();
+
+  // ---------- State ----------
+  const now = Date.now();
+  const store = {
+    get(k, f) { try { const v = localStorage.getItem('nfc.' + k); return v ? JSON.parse(v) : f; } catch (e) { return f; } },
+    set(k, v) { try { localStorage.setItem('nfc.' + k, JSON.stringify(v)); } catch (e) {} }
+  };
+  const S = {
+    online: true,
+    stack: [{ v: 'search' }],
+    q: '', type: '', site: '',
+    rackSite: 'HQ', rackQ: '',
+    downloads: store.get('downloads', { 'HQ': now - 3 * 3600e3, 'Downtown Branch': now - 2.5 * 86400e3 }),
+    busy: {},
+    work: store.get('work', [{ id: 'r100', checked: false }, { id: 'ap4', checked: false }, { id: 'swc1', checked: true }])
+  };
+  const save = () => { store.set('work', S.work); store.set('downloads', S.downloads); };
+  const cur = () => S.stack[S.stack.length - 1];
+  const go = (v, p) => { const c = S.stack[S.stack.length - 1]; if (c) c.full = false; S.stack.push(Object.assign({ v }, p)); render(true); };
+  const tab = v => { const c = S.stack[S.stack.length - 1]; if (c) c.full = false; S.stack = [{ v }]; render(true); };
+  const back = () => { if (S.stack.length > 1) S.stack.pop(); render(true); };
+
+  // ---------- Helpers ----------
+  const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  const available = site => S.online || !!S.downloads[site];
+  const inList = id => S.work.some(w => w.id === id);
+  const uLabel = d => d.size > 1 ? 'U' + (d.u + d.size - 1) + '–' + d.u : 'U' + d.u;
+  // Where a device sits on a floor plan: its own placement (APs) or its rack's
+  // Same figure netbox-map returns as `utilization` on a rack tile
+  const rackUtil = r => Math.round(DEVICES.filter(d => d.rack === r.id).reduce((a, d) => a + (d.size || 1), 0) / r.height * 1000) / 10;
+  const heat = pct => pct >= 90 ? 'var(--hot)' : pct >= 50 ? 'var(--warm)' : 'var(--ok)';
+  // A device is on a plan through its own tile (an AP) or through its rack's tile
+  function mapRef(d) {
+    const own = tileFor('dcim.device', d.id);
+    if (own) return { map: own.floorplan, key: String(own.id), own: true };
+    const rt = d.rack && tileFor('dcim.rack', d.rack);
+    if (rt) return { map: rt.floorplan, key: String(rt.id), own: false };
+    return null;
+  }
+  function locText(d) {
+    const r = d.rack && rackById[d.rack];
+    if (r) return { text: r.name + ' · ' + uLabel(d) };
+    const own = tileFor('dcim.device', d.id);
+    if (own) return { text: 'On the ' + mapById[own.floorplan].name + ' floor plan' };
+    return { text: S.online ? 'Location not documented' : 'Not documented in downloaded data', miss: true };
+  }
+  function when(ts) {
+    const d = new Date(ts), t = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+    const days = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(ts).setHours(0, 0, 0, 0)) / 86400e3);
+    if (days <= 0) return 'Today ' + t;
+    if (days === 1) return 'Yesterday ' + t;
+    return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + ' ' + t;
+  }
+  const stale = ts => Date.now() - ts > 86400e3;
+
+  const I = {
+    search: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
+    rack: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="1.5"/><path d="M8 7.5h8M8 12h8M8 16.5h8"/></svg>',
+    list: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 6h10M10 12h10M10 18h10"/><path d="M4 6l1.5 1.5L8 5M4 12l1.5 1.5L8 11"/></svg>',
+    chev: '<svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>',
+    down: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>',
+    back: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>',
+    scan: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M8 9v6M11 9v6M14 9v6M17 9v6"/></svg>',
+    x: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+    plus: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+    check: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>',
+    trash: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
+    warn: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L2.4 17.5A2 2 0 0 0 4.1 20.5h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>',
+    wifiOff: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 8.8a15 15 0 0 1 4-2.4M10.7 5.1A15 15 0 0 1 22 8.8M5 12.9a10 10 0 0 1 5.2-2.7M16.8 11.1a10 10 0 0 1 2.2 1.8M8.5 16.4a5 5 0 0 1 7 0M12 20h.01M3 3l18 18"/></svg>',
+    unlink: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 17H7A5 5 0 0 1 7 7h2M15 7h2a5 5 0 0 1 4 8M8 12h4M3 3l18 18"/></svg>',
+    map: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg>',
+    expand: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
+    shrink: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>',
+    locate: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>',
+    pin: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 21s-7-6.1-7-11.5A7 7 0 0 1 19 9.5C19 14.9 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',
+    dl: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>'
+  };
+
+  // ---------- Header & tabs ----------
+  function renderTop() {
+    const v = cur();
+    const backLabel = S.stack.length > 1 ? ({ search: 'Find', device: byId[S.stack[S.stack.length - 2].id]?.name || 'Back', racks: 'Racks', rack: rackById[S.stack[S.stack.length - 2].id]?.name || 'Back', worklist: 'My work list', trace: 'Trace', map: 'Map' }[S.stack[S.stack.length - 2].v] || 'Back') : '';
+    const left = S.stack.length > 1
+      ? `<button class="back" data-a="back">${I.back}${esc(backLabel)}</button>`
+      : `<span class="brand">Field Companion</span>`;
+    const st = S.online
+      ? `<button class="status on" data-a="net" aria-label="Online, connected to NetBox. Tap to simulate offline."><span class="dot"></span>Online · NetBox</button>`
+      : `<button class="status off" data-a="net" aria-label="Offline. Tap to reconnect."><span class="dot"></span>Offline</button>`;
+    document.getElementById('top').innerHTML =
+      (S.online ? '' : `<div class="offbar">${I.wifiOff}<span>Can’t reach NetBox. Showing downloaded sites only.</span></div>`) +
+      `<div class="bar">${left}${st}</div>`;
+  }
+  function renderTabs() {
+    const root = S.stack[0].v;
+    const pending = S.work.filter(w => !w.checked).length;
+    const b = (v, label, icon) => `<button data-a="tab" data-v="${v}" ${root === v ? 'aria-current="page"' : ''}>${icon}${label}</button>`;
+    document.getElementById('tabs').innerHTML =
+      b('search', 'Find', I.search) + b('racks', 'Racks', I.rack) + b('map', 'Maps', I.map) +
+      b('worklist', 'My work list', `<span class="ico">${I.list}${pending ? `<span class="count">${pending}</span>` : ''}</span>`);
+  }
+
+  // ---------- Views ----------
+  function searchResults() {
+    const q = S.q.trim().toLowerCase();
+    const pool = DEVICES.filter(d => available(d.site));
+    const res = pool.filter(d =>
+      (!S.type || d.type === S.type) && (!S.site || d.site === S.site) &&
+      (!q || d.name.toLowerCase().includes(q) || (d.ip && d.ip.includes(q)) || d.tag.toLowerCase().includes(q)));
+    if (!S.online && !Object.keys(S.downloads).length)
+      return `<div class="empty">Download a site while connected to NetBox to use offline search.</div>`;
+    if (!res.length)
+      return `<div class="empty">${S.online ? 'No devices found. Check your search or filters.' : 'No matches in downloaded sites.<br>The device may be in a site you haven’t downloaded.'}</div>`;
+    const scope = S.site || (S.online ? 'all sites' : 'downloaded sites');
+    return `<div class="sub">${res.length} ${res.length === 1 ? 'result' : 'results'} in ${esc(scope)}</div><div class="list">` +
+      res.map(d => {
+        const l = locText(d);
+        const loc = `<span class="loc ${l.miss ? 'miss' : ''}">${esc(l.text)}</span>`;
+        return `<button class="card" data-a="open" data-id="${d.id}"><span class="badge">${ABBR[d.type] || '··'}</span>
+          <span class="stack"><span class="name">${esc(d.name)}</span><span class="meta">${[d.ip, d.type, d.site].filter(Boolean).map(esc).join(' · ')}</span>${loc}</span>${I.chev}</button>`;
+      }).join('') + `</div>`;
+  }
+  function viewSearch() {
+    const sites = Object.keys(SITES).filter(s => available(s));
+    const sel = (id, label, val, opts, all) => `<label class="pill ${val ? 'set' : ''}"><span class="sr">${label}</span><select id="${id}" data-f="${id}">
+      <option value="">${all}</option>${opts.map(o => `<option ${o === val ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>${I.down}</label>`;
+    const offSites = S.online ? '' : `<div class="list" style="gap:8px"><span class="eyebrow">Available offline</span><div class="sites">${
+      Object.keys(S.downloads).map(s => `<span class="site-tag"><b>${esc(s)}</b><span class="${stale(S.downloads[s]) ? 'stale' : ''}">Synced ${when(S.downloads[s])}</span></span>`).join('') || '<span class="sub">None yet</span>'}</div></div>`;
+    return `<h1>Find a device</h1>
+      <div class="searchrow">
+        <label class="search">${I.search}<span class="sr">Device name, IP address, or asset tag</span>
+          <input id="q" type="search" inputmode="search" autocomplete="off" spellcheck="false" placeholder="Name, IP address, or asset tag" value="${esc(S.q)}">
+          ${S.q ? `<button class="clear" data-a="clearq" aria-label="Clear search">${I.x}</button>` : ''}</label>
+        <button class="scan" data-a="scan" aria-label="Scan asset tag with camera">${I.scan}</button>
+      </div>
+      <div class="filters">${sel('type', 'Device type', S.type, TYPES, 'All types')}${sel('site', 'Site', S.site, sites, 'All sites')}</div>
+      ${offSites}
+      <div id="results" class="list" style="gap:12px">${searchResults()}</div>`;
+  }
+
+  function viewDevice(id) {
+    const d = byId[id], r = d.rack && rackById[d.rack];
+    const mr = mapRef(d);
+    let where;
+    if (r) {
+      const cells = [];
+      for (let u = 8; u >= 1; u--) cells.push(u === 6 ? '<i class="me"></i>' : (u === 3 || u === 4 ? '<i class="fill"></i>' : '<i></i>'));
+      where = `<div class="where"><div class="mini-rack" aria-hidden="true">${cells.join('')}</div>
+        <div class="stack"><span class="eyebrow">Location</span><span class="big">${esc(r.name)}</span>
+        <span class="u">${uLabel(d)}${d.size > 1 ? ` · ${d.size}U` : ''} · ${d.face}</span>
+        <span class="sub" style="font-size:14px">${esc(d.site)} · ${esc(mr ? mapById[mr.map].location : SITES[d.site].area)}</span></div></div>`;
+    } else if (mr) {
+      const m = mapById[mr.map];
+      where = `<div class="where"><span style="color:var(--ap)">${I.pin}</span>
+        <div class="stack"><span class="eyebrow">Location</span><span class="big">${esc(m.location)}</span>
+        <span class="u" style="color:var(--ap)">Placed on the floor plan</span>
+        <span class="sub" style="font-size:14px">${esc(d.site)} · tap View on map to find it</span></div></div>`;
+    } else {
+      where = `<div class="where miss"><span style="color:var(--accent)">${I.warn}</span><div class="stack"><span class="eyebrow">Location</span>
+        <span class="u">${S.online ? 'Location not documented' : 'Not documented in downloaded data'}</span>
+        <span class="sub" style="font-size:14px">Site ${esc(d.site)} · no rack position and not placed on a map in NetBox</span></div></div>`;
+    }
+    const added = inList(d.id);
+    const navBtns = (r ? `<button class="btn" data-a="rack" data-id="${r.id}" data-hl="${d.id}">${I.rack}View rack</button>` : '') +
+      (mr && available(d.site) ? `<button class="btn" data-a="map" data-map="${mr.map}" data-k="${mr.key}">${I.map}View on map</button>` : '');
+    const actions = (navBtns ? `<div class="actions">${navBtns}</div>` : '') + `<div class="actions">
+      <button class="btn ${added ? 'added' : 'primary'}" data-a="add" data-id="${d.id}">${added ? I.check + 'Added to work list' : I.plus + 'Add to work list'}</button></div>`;
+    let ifaces;
+    if (!S.online) {
+      ifaces = `<div class="note">${I.unlink}<span>Connections require access to NetBox. Reconnect to see ports and cable paths.</span></div>`;
+    } else if (!d.ifaces.length) {
+      ifaces = `<div class="note">No interfaces recorded for this device.</div>`;
+    } else {
+      const docN = d.ifaces.filter(i => i.peer).length;
+      ifaces = `<div class="row-between"><h2>Interfaces</h2><span class="sub" style="font-size:14px">${docN} of ${d.ifaces.length} documented</span></div><div class="list" style="gap:8px">` +
+        d.ifaces.map((i, ix) => i.peer
+          ? `<button class="iface" data-a="trace" data-id="${d.id}" data-ix="${ix}"><span class="port">${esc(i.name)}</span><span class="stack"><span class="peer">${esc(i.peer)}</span><span class="via">${esc(i.via)}</span></span>${I.chev}</button>`
+          : `<div class="iface undoc"><span class="port">${esc(i.name)}</span><span class="stack"><span class="peer">Connection not documented</span><span class="via">A cable may still be plugged in. Check on site.</span></span><span style="color:var(--accent)">${I.warn}</span></div>`
+        ).join('') + `</div>`;
+    }
+    return `<div class="stack" style="gap:8px"><h1>${esc(d.name)}</h1>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span class="chip">${esc(d.type)}</span><span class="meta" style="font-size:14px">${[d.ip, d.tag].filter(Boolean).map(esc).join(' · ')}</span></div></div>
+      ${where}${actions}${ifaces}`;
+  }
+
+  function viewTrace(id, ix) {
+    const d = byId[id], i = d.ifaces[ix];
+    const nodes = i.path.filter(s => s.k === 'node');
+    const racks = [...new Set(nodes.map(s => byId[s.dev].rack).filter(Boolean))];
+    const summary = racks.length === 1 ? `all in ${rackById[racks[0]].name}` : `across ${racks.length} racks`;
+    let k = 0;
+    const steps = i.path.map(s => {
+      if (s.k === 'cable') return `<div class="cable"><span class="wire" style="background:${s.color}"></span><span><b>${esc(s.label)}</b><span>${esc(s.desc)}</span></span></div>`;
+      const nd = byId[s.dev], r = nd.rack && rackById[nd.rack]; k++;
+      const last = k === nodes.length;
+      const role = s.start ? 'Start' : (last ? 'End' : 'Through');
+      return `<button class="hop ${s.start ? 'start' : ''}" data-a="open" data-id="${nd.id}"><span class="num">${k}</span>
+        <span class="stack"><span class="eyebrow">${role} · ${esc(nd.type)}</span><span class="name">${esc(nd.name)}</span><span class="port">${esc(s.port)}</span>
+        <span class="loc">${r ? esc(r.name) + ' · ' + uLabel(nd) : 'Rack not documented'}</span></span>${I.chev}</button>`;
+    }).join('');
+    return `<div class="stack" style="gap:6px"><h1>Cable trace</h1><span class="sub">${esc(d.name)} ${esc(i.name)} → ${esc(i.peer.split(' · ')[0])} · ${nodes.length} points, ${summary}</span></div>
+      <div class="trace">${steps}</div>
+      <div class="endnote"><span style="color:var(--ok)">${I.check}</span>End of the documented path in NetBox</div>`;
+  }
+
+  function dlCard(site) {
+    const ts = S.downloads[site], busy = S.busy[site];
+    if (busy) return `<div class="dl"><span class="spin" aria-hidden="true"></span><span class="stack"><b>Downloading ${esc(site)}…</b><span>${ts ? 'Your previous copy stays usable until this finishes.' : 'Device locations, racks and floor plans for this site.'}</span></span></div>`;
+    if (ts) return `<div class="dl"><span style="color:var(--ok)">${I.dl}</span><span class="stack"><b>Available offline</b><span>Synced ${when(ts)}</span></span>
+      ${S.online ? `<button class="btn sm" data-a="dl" data-site="${esc(site)}">Refresh</button>` : ''}
+      <button class="btn sm icon" data-a="rmdl" data-site="${esc(site)}" aria-label="Remove download for ${esc(site)}">${I.trash}</button></div>`;
+    return `<div class="dl"><span style="color:var(--muted)">${I.dl}</span><span class="stack"><b>Not on this phone</b><span>Download before you go somewhere without signal.</span></span>
+      <button class="btn sm primary" data-a="dl" data-site="${esc(site)}">Download</button></div>`;
+  }
+  function viewRacks() {
+    const sites = Object.keys(SITES).filter(s => available(s));
+    if (!sites.length) return `<h1>Racks</h1><div class="empty">Download a site while connected to NetBox to browse racks offline.</div>`;
+    if (!sites.includes(S.rackSite)) S.rackSite = sites[0];
+    const q = S.rackQ.trim().toLowerCase();
+    const racks = RACKS.filter(r => r.site === S.rackSite && (!q || r.name.toLowerCase().includes(q)));
+    const rows = racks.length ? racks.map(r => {
+      const cnt = DEVICES.filter(d => d.rack === r.id).length;
+      return `<button class="card" data-a="rack" data-id="${r.id}"><span class="badge">${I.rack}</span><span class="stack"><span class="name">${esc(r.name)}</span><span class="meta">${cnt} ${cnt === 1 ? 'device' : 'devices'} · ${r.height}U</span></span>${I.chev}</button>`;
+    }).join('') : `<div class="empty">No racks found for this site.</div>`;
+    return `<h1>Racks</h1>
+      <div class="filters">${sites.map(s => `<button class="pill ${s === S.rackSite ? 'set' : ''}" style="padding:0 16px;font-weight:600" data-a="rsite" data-site="${esc(s)}" aria-pressed="${s === S.rackSite}">${esc(s)}</button>`).join('')}</div>
+      ${dlCard(S.rackSite)}
+      <label class="search" style="height:52px">${I.search}<span class="sr">Search racks</span><input id="rq" type="search" placeholder="Search racks" value="${esc(S.rackQ)}" autocomplete="off"></label>
+      <div class="list">${rows}</div>`;
+  }
+  function viewRack(id, hl) {
+    const r = rackById[id];
+    const devs = DEVICES.filter(d => d.rack === id);
+    const top = {}; devs.forEach(d => top[d.u + d.size - 1] = d);
+    const blocks = []; let u = r.height;
+    while (u >= 1) {
+      if (top[u]) { const d = top[u]; blocks.push({ d }); u -= d.size; continue; }
+      let n = 0; while (u - n >= 1 && !top[u - n] && !devs.some(d => u - n >= d.u && u - n <= d.u + d.size - 1)) n++;
+      blocks.push({ free: n, from: u }); u -= n;
+    }
+    const UH = 26, G = 3;
+    const html = blocks.map(b => {
+      if (b.d) {
+        const d = b.d, h = d.size * UH + (d.size - 1) * G;
+        return `<button class="unit ${d.id === hl ? 'me' : ''}" style="height:${h}px" data-a="open" data-id="${d.id}"><span class="ul">${uLabel(d)}</span><span class="blk">${esc(d.name)}<small>${esc(d.type)}</small></span></button>`;
+      }
+      const shown = Math.min(b.free, 2), h = shown * UH + (shown - 1) * G;
+      const lab = b.free > 1 ? `U${b.from}–${b.from - b.free + 1}` : `U${b.from}`;
+      return `<div class="unit free" style="height:${h}px"><span class="ul">${lab}</span><span class="blk">${b.free > 1 ? b.free + 'U free' : 'Free'}</span></div>`;
+    }).join('');
+    const rt = tileFor('dcim.rack', r.id);
+    const where = rt ? mapById[rt.floorplan].location : SITES[r.site].area;
+    return `<div class="stack" style="gap:6px"><h1>${esc(r.name)}</h1><span class="sub">${esc(r.site)} · ${esc(where)} · ${r.height}U · ${devs.length} devices · ${rackUtil(r)}% used</span></div>
+      ${rt ? `<div class="actions"><button class="btn" data-a="map" data-map="${rt.floorplan}" data-k="${rt.id}">${I.map}View on map</button></div>` : `<div class="note">${I.map}<span>This rack isn’t placed on a floor plan in NetBox yet.</span></div>`}
+      ${dlCard(r.site)}
+      <div class="row-between"><span class="eyebrow">Front view, top to bottom</span><span class="sub" style="font-size:13px">Long empty runs are shortened</span></div>
+      <div class="elev">${html}</div>`;
+  }
+
+  function viewWork() {
+    const done = S.work.filter(w => w.checked).length, total = S.work.length;
+    if (!total) return `<h1>My work list</h1><div class="empty">Your list is empty.<br>Open a device and tap <strong>Add to work list</strong>.</div>`;
+    const items = S.work.slice().sort((a, b) => a.checked - b.checked).map(w => {
+      const d = byId[w.id];
+      let loc, locCls = '';
+      if (!S.online && !S.downloads[d.site]) { loc = `${d.site} · Location unavailable offline`; locCls = 'miss'; }
+      else { const l = locText(d); loc = `${d.site} · ${l.text}`; if (l.miss) locCls = 'miss'; }
+      return `<div class="wl ${w.checked ? 'done' : ''}"><div class="head">
+          <button class="open" data-a="open" data-id="${d.id}"><span class="name">${esc(d.name)}</span><span class="loc ${locCls}">${esc(loc)}</span></button>
+          <span class="state ${w.checked ? 'ok' : 'todo'}">${w.checked ? 'Checked' : 'To check'}</span></div>
+        <div class="actions">
+          <button class="btn ${w.checked ? '' : 'go'}" data-a="toggle" data-id="${d.id}">${w.checked ? 'Mark to check' : I.check + 'Mark checked'}</button>
+          <button class="btn icon" data-a="remove" data-id="${d.id}" aria-label="Remove ${esc(d.name)} from work list">${I.trash}</button></div></div>`;
+    }).join('');
+    return `<div class="stack" style="gap:6px"><h1>My work list</h1><span class="sub">${done} of ${total} checked · saved on this phone only</span></div>
+      <div class="progress" aria-hidden="true"><div style="width:${Math.round(done / total * 100)}%"></div></div>
+      <div class="list">${items}</div>`;
+  }
+
+  const TILE_NAMES = { rack: 'Rack', ap: 'Access point', drop: 'Wall drop', floorplan_link: 'Floor plan link', printer: 'Printer', camera: 'Camera', cooling: 'Cooling', door: 'Door' };
+  const INTERACTIVE = ['rack', 'ap', 'drop', 'floorplan_link', 'printer', 'camera', 'switch', 'ups'];
+  function tileTitle(t) {
+    if (t.label) return t.label;
+    if (t.assigned_object_type === 'dcim.rack') return rackById[t.assigned_object_id].name;
+    if (t.assigned_object_type === 'dcim.device') return byId[t.assigned_object_id].name;
+    return TILE_NAMES[t.tile_type] || t.tile_type;
+  }
+  function tileBox(m, t) {
+    const s = m.tile_size;
+    return { x: t.x_position * s, y: t.y_position * s, w: t.width * s, h: t.height * s, cx: (t.x_position + t.width / 2) * s, cy: (t.y_position + t.height / 2) * s };
+  }
+  function tileSvg(m, t, sel) {
+    const b = tileBox(m, t), name = esc(tileTitle(t)), planned = t.status === 'planned' ? ' planned' : '';
+    if (!INTERACTIVE.includes(t.tile_type)) {
+      const cls = t.tile_type === 'door' ? 'st door' : 'st';
+      return `<g class="${cls}"><rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="2"/>${t.label ? `<text x="${b.cx}" y="${b.cy + 3.5}" text-anchor="middle">${name}</text>` : ''}</g>`;
+    }
+    const common = `class="mk t-${t.tile_type}${sel ? ' sel' : ''}${planned}" data-a="msel" data-k="${t.id}" tabindex="0" role="button" aria-label="${name}, ${esc(TILE_NAMES[t.tile_type] || t.tile_type)}${planned ? ', planned' : ''}"`;
+    if (t.tile_type === 'rack') {
+      const r = rackById[t.assigned_object_id], u = rackUtil(r);
+      return `<g ${common}><rect class="hit" x="${b.x - 5}" y="${b.y - 5}" width="${b.w + 10}" height="${b.h + 10}" rx="7"/>
+        <rect class="rk" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="4"/>
+        <rect class="heat" x="${b.x + 4}" y="${b.y + b.h - 8}" width="${(b.w - 8) * Math.max(u, 4) / 100}" height="4" rx="2" style="fill:${heat(u)}"/>
+        <text class="rkt" x="${b.cx}" y="${b.cy}" text-anchor="middle">${name}</text></g>`;
+    }
+    if (t.tile_type === 'ap') {
+      return `<g ${common}><circle class="hit" cx="${b.cx}" cy="${b.cy}" r="24"/>
+        ${sel ? `<circle class="pulse" cx="${b.cx}" cy="${b.cy}" r="13"/>` : ''}<circle class="body" cx="${b.cx}" cy="${b.cy}" r="13"/>
+        <path class="glyph" transform="translate(${b.cx} ${b.cy})" d="M-6.5 -1.5a9 9 0 0 1 13 0M-3.6 1.6a5 5 0 0 1 7.2 0"/><circle class="gdot" cx="${b.cx}" cy="${b.cy + 5}" r="1.8"/>
+        <text class="lbl" x="${b.cx}" y="${b.cy + 28}" text-anchor="middle">${name}</text></g>`;
+    }
+    if (t.tile_type === 'floorplan_link') {
+      const to = mapById[t.linked_floorplan];
+      return `<g ${common}><rect class="hit" x="${b.x - 4}" y="${b.y - 4}" width="${b.w + 8}" height="${b.h + 8}" rx="8"/>
+        <rect class="lk" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="6"/>
+        <path class="lkg" transform="translate(${b.cx - 8} ${b.cy - 8})" d="M0 16h5v-5h5V6h6"/>
+        <text class="lbl" x="${b.cx}" y="${b.y + b.h + 12}" text-anchor="middle">${esc(to ? to.name : name)}</text></g>`;
+    }
+    // drop, printer and other small markers
+    const cls = t.tile_type === 'drop' ? 'dp' : 'ot';
+    return `<g ${common}><rect class="hit" x="${b.cx - 20}" y="${b.cy - 20}" width="40" height="40" rx="8"/>
+      ${sel ? `<rect class="pulse" x="${b.cx - 9}" y="${b.cy - 9}" width="18" height="18" rx="4"/>` : ''}
+      <rect class="${cls}" x="${b.cx - 9}" y="${b.cy - 9}" width="18" height="18" rx="4"/>
+      <text class="lbl" x="${b.cx}" y="${b.cy + 22}" text-anchor="middle">${name}</text></g>`;
+  }
+  function viewMap(p) {
+    const maps = MAPS.filter(m => available(m.site));
+    if (!maps.length) return `<h1>Maps</h1><div class="empty">Download a site while connected to NetBox to view its floor plans offline.</div>`;
+    let m = mapById[p.map];
+    if (!m || !available(m.site)) { m = maps[0]; p.map = m.id; p.sel = null; }
+    const zoom = p.zoom || 1, W = m.grid_width * m.tile_size, H = m.grid_height * m.tile_size;
+    const tiles = TILES.filter(t => t.floorplan === m.id);
+    const ordered = tiles.filter(t => !INTERACTIVE.includes(t.tile_type)).concat(tiles.filter(t => INTERACTIVE.includes(t.tile_type)));
+
+    const bg = m.rooms.map(r => `<g class="room ${r.corridor ? 'corridor' : ''}"><rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="6"/><text x="${r.x + 10}" y="${r.y + 19}">${esc(r.label.toUpperCase())}</text></g>`).join('');
+    const grid = `<defs><pattern id="grid-${m.id}" width="${m.tile_size}" height="${m.tile_size}" patternUnits="userSpaceOnUse"><path d="M${m.tile_size} 0H0V${m.tile_size}" class="gridline"/></pattern></defs><rect width="${W}" height="${H}" fill="url(#grid-${m.id})"/>`;
+    const mk = ordered.map(t => tileSvg(m, t, String(t.id) === String(p.sel))).join('');
+
+    const t = tileById[p.sel] && tileById[p.sel].floorplan === m.id ? tileById[p.sel] : null;
+    let picked;
+    if (!t) {
+      picked = `<div class="note">${I.pin}<span>Tap a rack, access point or wall drop to see what it is.</span></div>`;
+    } else {
+      const kind = TILE_NAMES[t.tile_type] || t.tile_type;
+      const status = t.status === 'planned' ? `<span class="state todo">Planned</span>` : '';
+      let body = '', btns = '';
+      if (t.tile_type === 'rack') {
+        const r = rackById[t.assigned_object_id], u = rackUtil(r), cnt = DEVICES.filter(d => d.rack === r.id).length;
+        body = `<span class="meta">${cnt} devices · ${r.height}U · <span style="color:${heat(u)}">${u}% used</span></span>`;
+        btns = `<button class="btn primary" data-a="rack" data-id="${r.id}">${I.rack}Open rack</button>`;
+      } else if (t.assigned_object_type === 'dcim.device') {
+        const d = byId[t.assigned_object_id], added = inList(d.id);
+        body = `<span class="meta">${[d.ip, d.tag].filter(Boolean).map(esc).join(' · ')}</span>`;
+        btns = `<button class="btn" data-a="open" data-id="${d.id}">Open device</button>
+          <button class="btn ${added ? 'added' : 'primary'}" data-a="add" data-id="${d.id}">${added ? I.check + 'In work list' : I.plus + 'Add to list'}</button>`;
+      } else if (t.assigned_object_type === 'dcim.frontport') {
+        const fp = t.assigned_object_id, d = byId[fp.dev];
+        body = `<span class="meta">Front port ${esc(d.name)} · ${esc(fp.port)}</span>`;
+        btns = `<button class="btn primary" data-a="open" data-id="${d.id}">Open ${esc(d.type.toLowerCase())}</button>`;
+      } else if (t.tile_type === 'floorplan_link') {
+        const to = mapById[t.linked_floorplan];
+        body = `<span class="meta">Leads to ${esc(mapName(to))}</span>`;
+        btns = `<button class="btn primary" data-a="flink" data-map="${to.id}">${I.map}Go to ${esc(to.name)}</button>`;
+      } else {
+        body = t.status === 'planned'
+          ? `<span class="meta">Not installed yet. No NetBox device linked.</span>`
+          : `<span class="meta">Marker only. No NetBox object linked to this tile.</span>`;
+      }
+      picked = `<div class="picked"><div class="head" style="display:flex;gap:12px;align-items:flex-start"><div class="stack"><span class="eyebrow">${esc(kind)}</span>
+        <span class="name" style="font-size:20px">${esc(tileTitle(t))}</span>${body}</div>${status}</div>
+        ${btns ? `<div class="actions">${btns}</div>` : ''}</div>`;
+    }
+
+    const unplaced = DEVICES.filter(d => d.site === m.site && d.type === 'Access point' && !tileFor('dcim.device', d.id)).length;
+    return `<div class="stack" style="gap:6px"><h1>Maps</h1><span class="sub">Floor plans from NetBox${S.online ? '' : ' · downloaded copy'}</span></div>
+      <div class="filters"><label class="pill set"><span class="sr">Floor plan</span><select id="mapsel">
+        ${maps.map(x => `<option value="${x.id}" ${x.id === m.id ? 'selected' : ''}>${esc(mapName(x))}</option>`).join('')}</select>${I.down}</label></div>
+      <div class="legend"><span><i></i>Rack</span><span><i class="ap"></i>Access point</span><span><i class="dp"></i>Wall drop</span><span><i class="lk"></i>Floor link</span><span><i class="pl"></i>Planned</span></div>
+      <div class="mapwrap ${p.full ? 'full' : ''}" ${p.full ? 'role="dialog" aria-modal="true" aria-label="Floor plan, full screen"' : ''}>
+        <div class="fullbar">
+          <button class="btn icon sm" data-a="full" aria-label="Exit full screen">${I.shrink}</button>
+          <label class="pill set"><span class="sr">Floor plan</span><select id="mapsel2">
+            ${maps.map(x => `<option value="${x.id}" ${x.id === m.id ? 'selected' : ''}>${esc(mapName(x))}</option>`).join('')}</select>${I.down}</label>
+        </div>
+        <div class="mapbox" id="mapbox"><svg viewBox="0 0 ${W} ${H}" style="width:${zoom * 100}%" role="group" aria-label="${esc(mapName(m))} floor plan">${bg}${grid}${mk}</svg></div>
+        <div class="zoom">
+          ${p.full ? '' : `<button data-a="full" aria-label="Full screen">${I.expand}</button><span class="sep"></span>`}
+          <button data-a="zoom" data-z="1" aria-label="Zoom in" ${zoom >= 3 ? 'disabled' : ''}>+</button>
+          <button data-a="zoom" data-z="-1" aria-label="Zoom out" ${zoom <= 1 ? 'disabled' : ''}>−</button>
+          ${t ? `<button data-a="locate" aria-label="Center on ${esc(tileTitle(t))}">${I.locate}</button>` : ''}
+        </div>
+        ${p.full ? picked.replace(/^<div class="(picked|note)/, '<div class="sheet $1') : ''}
+      </div>
+      ${p.full ? '' : picked}
+      ${unplaced ? `<div class="note">${I.warn}<span>${unplaced} access ${unplaced === 1 ? 'point' : 'points'} in ${esc(m.site)} ${unplaced === 1 ? 'has' : 'have'} no tile on any floor plan yet.</span></div>` : ''}`;
+  }
+  function centerMap(p) {
+    const box = document.getElementById('mapbox'); const t = tileById[p.sel]; if (!box || !t) return;
+    const m = mapById[t.floorplan], b = tileBox(m, t);
+    const s = box.querySelector('svg').getBoundingClientRect().width / (m.grid_width * m.tile_size);
+    box.scrollLeft = b.cx * s - box.clientWidth / 2;
+    box.scrollTop = b.cy * s - box.clientHeight / 2;
+  }
+
+  // ---------- Render ----------
+  function render(scrollTop) {
+    const v = cur();
+    const main = document.getElementById('main');
+    const oldBox = document.getElementById('mapbox');
+    const keep = oldBox && v.v === 'map' && !scrollTop ? [oldBox.scrollLeft, oldBox.scrollTop] : null;
+    main.innerHTML =
+      v.v === 'search' ? viewSearch() :
+      v.v === 'device' ? viewDevice(v.id) :
+      v.v === 'trace' ? viewTrace(v.id, v.ix) :
+      v.v === 'racks' ? viewRacks() :
+      v.v === 'rack' ? viewRack(v.id, v.hl) :
+      v.v === 'map' ? viewMap(v) :
+      viewWork();
+    renderTop(); renderTabs();
+    document.body.classList.toggle('locked', !!v.full && v.v === 'map');
+    if (scrollTop) window.scrollTo(0, 0);
+    if (v.v === 'map') {
+      const box = document.getElementById('mapbox');
+      if (v.center) { v.center = false; centerMap(v); }
+      else if (box && v.ratio) { box.scrollLeft = v.ratio[0] * box.scrollWidth - box.clientWidth / 2; box.scrollTop = v.ratio[1] * box.scrollHeight - box.clientHeight / 2; v.ratio = null; }
+      else if (box && keep) { box.scrollLeft = keep[0]; box.scrollTop = keep[1]; }
+    }
+  }
+
+  let toastTimer, undoFn;
+  function toast(msg, undo) {
+    const t = document.getElementById('toast');
+    undoFn = undo;
+    t.innerHTML = `<span>${esc(msg)}</span>${undo ? '<button data-a="undo">Undo</button>' : ''}`;
+    t.hidden = false;
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; undoFn = null; }, 4000);
+  }
+
+  // ---------- Events ----------
+  document.addEventListener('click', e => {
+    const el = e.target.closest('[data-a]'); if (!el) return;
+    const a = el.dataset.a, id = el.dataset.id;
+    if (a === 'back') back();
+    else if (a === 'tab') tab(el.dataset.v);
+    else if (a === 'open') go('device', { id });
+    else if (a === 'trace') go('trace', { id, ix: +el.dataset.ix });
+    else if (a === 'rack') go('rack', { id, hl: el.dataset.hl || null });
+    else if (a === 'map') go('map', { map: el.dataset.map, sel: el.dataset.k, center: true, zoom: 2 });
+    else if (a === 'full') { const v = cur(); v.full = !v.full; if (v.full && (v.zoom || 1) < 2) v.zoom = 2; v.center = !!v.sel; render(); }
+    else if (a === 'locate') { const v = cur(); v.center = true; render(); }
+    else if (a === 'flink') { const v = cur(); v.map = el.dataset.map; v.sel = null; v.zoom = 1; render(); document.getElementById('mapbox').scrollTo(0, 0); }
+    else if (a === 'msel') { const v = cur(); v.sel = v.sel === el.dataset.k ? null : el.dataset.k; render(); }
+    else if (a === 'zoom') {
+      const v = cur(), box = document.getElementById('mapbox');
+      const z = Math.max(1, Math.min(3, (v.zoom || 1) + +el.dataset.z));
+      if (z === (v.zoom || 1)) return;
+      v.ratio = [(box.scrollLeft + box.clientWidth / 2) / box.scrollWidth, (box.scrollTop + box.clientHeight / 2) / box.scrollHeight];
+      v.zoom = z; render();
+    }
+    else if (a === 'net') { S.online = !S.online; render(); toast(S.online ? 'Back online. Connected to NetBox.' : 'Simulating offline. NetBox is unreachable.'); }
+    else if (a === 'clearq') { S.q = ''; render(); document.getElementById('q')?.focus(); }
+    else if (a === 'scan') toast('Camera scanning is planned. Type the asset tag for now.');
+    else if (a === 'add') {
+      if (inList(id)) { tab('worklist'); return; }
+      S.work.push({ id, checked: false }); save(); render(); toast(byId[id].name + ' added to your work list');
+    }
+    else if (a === 'toggle') { const w = S.work.find(x => x.id === id); w.checked = !w.checked; save(); render(); }
+    else if (a === 'remove') {
+      const idx = S.work.findIndex(x => x.id === id), item = S.work[idx];
+      S.work.splice(idx, 1); save(); render();
+      toast(byId[id].name + ' removed', () => { S.work.splice(idx, 0, item); save(); render(); });
+    }
+    else if (a === 'undo') { if (undoFn) undoFn(); document.getElementById('toast').hidden = true; undoFn = null; }
+    else if (a === 'rsite') { S.rackSite = el.dataset.site; S.rackQ = ''; render(); }
+    else if (a === 'dl') {
+      const s = el.dataset.site; S.busy[s] = true; render();
+      setTimeout(() => {
+        delete S.busy[s];
+        if (!S.online) { render(); toast('Download stopped. Your previous copy is still available.'); return; }
+        S.downloads[s] = Date.now(); save(); render(); toast(s + ' is available offline');
+      }, 1400);
+    }
+    else if (a === 'rmdl') {
+      const s = el.dataset.site, prev = S.downloads[s];
+      delete S.downloads[s]; save(); render();
+      toast('Removed offline copy of ' + s, () => { S.downloads[s] = prev; save(); render(); });
+    }
+  });
+  document.addEventListener('input', e => {
+    if (e.target.id === 'q') {
+      const had = !!S.q; S.q = e.target.value;
+      if (had !== !!S.q) { const pos = e.target.selectionStart; render(); const q = document.getElementById('q'); q.focus(); q.setSelectionRange(pos, pos); }
+      else document.getElementById('results').innerHTML = searchResults();
+    }
+    if (e.target.id === 'rq') { S.rackQ = e.target.value; const pos = e.target.selectionStart; render(); const q = document.getElementById('rq'); q.focus(); q.setSelectionRange(pos, pos); }
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && cur().full) { cur().full = false; render(); return; }
+    const mk = e.target.closest && e.target.closest('.mk');
+    if (mk && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); mk.dispatchEvent(new MouseEvent('click', { bubbles: true })); }
+  });
+  document.addEventListener('change', e => {
+    if (e.target.id === 'mapsel' || e.target.id === 'mapsel2') { const v = cur(); v.map = e.target.value; v.sel = null; v.zoom = 1; render(); return; }
+    const f = e.target.dataset && e.target.dataset.f;
+    if (f) { S[f] = e.target.value; render(); }
+  });
+
+  render();
+})();
+</script>

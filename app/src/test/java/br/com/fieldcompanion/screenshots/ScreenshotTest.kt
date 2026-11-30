@@ -1,0 +1,199 @@
+package br.com.fieldcompanion.screenshots
+
+import android.app.Application
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performScrollToNode
+import androidx.test.core.app.ApplicationProvider
+import br.com.fieldcompanion.AppLanguageChoice
+import br.com.fieldcompanion.R
+import br.com.fieldcompanion.data.FieldError
+import br.com.fieldcompanion.data.PingTracker
+import br.com.fieldcompanion.data.local.InMemoryPendingTokenRevocations
+import br.com.fieldcompanion.data.local.NetBoxCredentials
+import br.com.fieldcompanion.data.local.SignInAttempts
+import br.com.fieldcompanion.data.local.SignInCooldown
+import br.com.fieldcompanion.netbox.NetBoxClient
+import br.com.fieldcompanion.ui.LocalRepository
+import br.com.fieldcompanion.ui.photos.PhotoStampSettings
+import br.com.fieldcompanion.ui.screens.DeviceScreen
+import br.com.fieldcompanion.ui.screens.SignInScreen
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import org.junit.After
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * Screens of the app with sample data only (generic names, private and TEST-NET addresses), drawn
+ * on the JVM. `recordRoborazziDebug` writes the references in src/test/screenshots, and
+ * `verifyRoborazziDebug` fails when a screen changes. Plain unit-test runs only render them.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], application = Application::class)
+class ScreenshotTest {
+    @get:Rule val compose = createEmptyComposeRule()
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val res get() = ApplicationProvider.getApplicationContext<Application>().resources
+
+    @Before fun setUp() = fixEnvironment()
+
+    @After fun tearDown() = scope.cancel()
+
+    /* ---------- Sign in (user name and password) ---------- */
+
+    private fun attempts(refusalStartsWait: Boolean) = SignInAttempts<NetBoxClient.VerifiedConnection>(
+        scope, SignInCooldown(baseMillis = 30_000), { 0L }, isRefusal = { refusalStartsWait },
+    )
+
+    @Composable
+    private fun SignIn(
+        attempts: SignInAttempts<NetBoxClient.VerifiedConnection>,
+        credentials: NetBoxCredentials? = null,
+        signedIn: Boolean = false,
+        selectedLanguage: AppLanguageChoice = AppLanguageChoice.SYSTEM_DEFAULT,
+    ) = SignInScreen(
+        credentials = credentials,
+        signedIn = signedIn,
+        busy = false,
+        cleanupRequired = false,
+        error = null,
+        pendingRevocations = InMemoryPendingTokenRevocations(),
+        passwordSignIn = attempts,
+        onSave = {},
+        onSampleData = null,
+        onSignOut = {},
+        onBack = {},
+        selectedLanguage = selectedLanguage,
+        onSelectLanguage = {},
+        appVersion = "1.0.0" to 1,
+    )
+
+    @Test fun signIn() = ScreenVariant.entries.forEach { variant ->
+        val attempts = attempts(refusalStartsWait = false)
+        showScreen(variant, { SignIn(attempts) }) {
+            compose.waitForIdle()
+            captureScreen("sign-in", variant)
+        }
+    }
+
+    @Test fun signInRejected() = ScreenVariant.entries.forEach { variant ->
+        val attempts = attempts(refusalStartsWait = false)
+        showScreen(variant, { SignIn(attempts, credentials = SAVED_ACCOUNT) }) {
+            attempts.start { throw FieldError.Unauthorized }
+            compose.waitUntil(5_000) { compose.onAllNodes(hasText(res.getString(R.string.sign_in_error_credentials))).fetchSemanticsNodes().isNotEmpty() }
+            captureScreen("sign-in-rejected", variant)
+        }
+    }
+
+    @Test fun signInWaitAfterRefusal() = ScreenVariant.entries.forEach { variant ->
+        val attempts = attempts(refusalStartsWait = true)
+        showScreen(variant, { SignIn(attempts, credentials = SAVED_ACCOUNT) }) {
+            attempts.start { throw FieldError.Unauthorized }
+            compose.waitUntil(5_000) { compose.onAllNodes(hasText(res.getString(R.string.sign_in_retry_wait))).fetchSemanticsNodes().isNotEmpty() }
+            captureScreen("sign-in-wait", variant)
+        }
+    }
+
+    /* ---------- Account (settings when signed in): app version ---------- */
+
+    @Test fun account() = ScreenVariant.entries.forEach { variant ->
+        val attempts = attempts(refusalStartsWait = false)
+        showScreen(variant, { SignIn(attempts, credentials = SAVED_ACCOUNT, signedIn = true) }) {
+            compose.waitForIdle()
+            for (option in listOf("Language", "System default", "English", "Português (Brasil)")) {
+                assertTrue("Account language option missing: $option", compose.onAllNodes(hasText(option)).fetchSemanticsNodes().isNotEmpty())
+            }
+            captureScreen("account", variant)
+        }
+    }
+
+    /* ---------- Device with ping, photos ---------- */
+
+    @Composable
+    private fun Device(repository: ScreenshotRepository, pings: PingTracker) =
+        CompositionLocalProvider(LocalRepository provides repository) {
+            DeviceScreen(SW_CORE_01, pings, onOpenRack = { _, _ -> }, onOpenMap = {}, onTrace = {})
+        }
+
+    private fun pingTracker() = PingTracker(scope, ScreenshotRepository::pingOutcome) { ScreenshotRepository.CHECKED_AT }
+
+    @Test fun devicePing() = ScreenVariant.entries.forEach { variant ->
+        val repository = ScreenshotRepository()
+        val pings = pingTracker()
+        showScreen(variant, { Device(repository, pings) }) {
+            compose.waitUntil(10_000) { compose.onAllNodes(hasText("192.0.2.12", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+            pings.ping(ScreenshotRepository.PRIMARY_IP_ID)
+            pings.ping(ScreenshotRepository.MGMT_IP_ID)
+            val answered = res.getString(R.string.ping_answered_ms, "1.4")
+            compose.waitUntil(5_000) { compose.onAllNodes(hasText(answered)).fetchSemanticsNodes().isNotEmpty() }
+            compose.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText(res.getString(R.string.ping_title)))
+            compose.waitForIdle()
+            captureScreen("device-ping", variant)
+        }
+    }
+
+    @Test fun photos() = ScreenVariant.entries.forEach { variant ->
+        val repository = ScreenshotRepository()
+        showScreen(variant, { Device(repository, pingTracker()) }) {
+            compose.waitUntil(10_000) { compose.onAllNodes(hasScrollAction()).fetchSemanticsNodes().isNotEmpty() }
+            val last = ScreenshotRepository.PHOTOS.last().name
+            compose.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText(last))
+            compose.waitForIdle()
+            assertTrue("thumbnails still loading", thumbnailsShown())
+            compose.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText(res.getString(R.string.photo_add))) // the section header, from below
+            compose.waitForIdle()
+            captureScreen("photos", variant)
+        }
+    }
+
+    /** Thumbnails replace their loading spinner once decoded. */
+    private fun thumbnailsShown() = compose.onAllNodes(
+        androidx.compose.ui.test.hasProgressBarRangeInfo(androidx.compose.ui.semantics.ProgressBarRangeInfo.Indeterminate),
+    ).fetchSemanticsNodes().isEmpty()
+
+    /* ---------- Photo preview and Photos preferences ---------- */
+
+    @Test fun photoPreview() = ScreenVariant.entries.forEach { variant ->
+        showScreen(variant, { StampedPreview() }) {
+            waitForPreviewImage()
+            captureScreen("photo-preview", variant)
+        }
+    }
+
+    @Test fun photoSettings() = ScreenVariant.entries.forEach { variant ->
+        showScreen(variant, { PhotoStampSettings(onClose = {}) }) {
+            compose.waitForIdle()
+            captureScreen("photo-settings", variant)
+        }
+    }
+
+    internal fun waitForPreviewImage() {
+        // Decoding runs on the composition's thread in tests (LocalPhotoDecodeContext): idle means decoded.
+        val send = res.getString(R.string.photo_send)
+        compose.waitForIdle()
+        compose.onNode(hasText(send) and androidx.compose.ui.test.isEnabled()).assertExists()
+    }
+
+    companion object {
+        /** SW-CORE-01 in the sample inventory (FakeData.SWC1, internal to :core). */
+        const val SW_CORE_01 = 101L
+
+        /** A saved account on a reserved example domain, with a token this app created. */
+        val SAVED_ACCOUNT = NetBoxCredentials("https://netbox.example.com/", "nbt_sample.screenshot", ownedTokenId = 7)
+    }
+}
