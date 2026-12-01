@@ -35,6 +35,21 @@ Set `JAVA_HOME` to a JDK 17 installation and `ANDROID_HOME` to an Android SDK in
 
 To install the debug APK, use Android Studio or `adb install app/build/outputs/apk/debug/app-debug.apk` with a connected Android 8.0+ device or emulator.
 
+## Verify the APK
+
+Download the APK and its `.sha256` file from [GitHub Releases](https://github.com/pauloagomes/netbox-field-companion/releases). From the download directory, use the following commands with the version you downloaded. `apksigner` is part of Android SDK Build Tools.
+
+```sh
+sha256sum -c field-companion-0.2.0.apk.sha256
+apksigner verify --print-certs field-companion-0.2.0.apk
+```
+
+Check that both commands succeed and that the signer certificate's SHA-256 digest matches the fingerprint in the release notes and the expected value below. Ignore case and colon separators when comparing.
+
+```text
+78:AB:48:97:05:78:F1:73:49:BF:F7:B0:8D:88:06:D6:58:58:B8:A6:2F:1B:4F:37:C0:2B:79:73:2D:6B:77:25
+```
+
 ## License
 
 This project is licensed under the Apache License 2.0; see [LICENSE](LICENSE) and [NOTICE](NOTICE).

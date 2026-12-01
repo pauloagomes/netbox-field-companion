@@ -8,19 +8,47 @@
 
 Android requires the same application ID and a compatible signing certificate to install an update. A debug APK updates only an installation signed with the same debug key. Updating an APK signed with another machine's key requires that key.
 
-## Release signing key
+## GitHub Releases
 
-Generate the release key once with the JDK's `keytool`. Choose strong passwords when prompted.
+Field Companion is distributed through GitHub Releases. The workflow builds a signed APK. It attaches the files to an existing release for the tag or creates a draft for the owner to review and publish.
+
+Generate the release key once with the JDK's `keytool`. The PKCS12 keystore and private key use the same strong password.
 
 ```sh
 umask 077
 mkdir -p "$HOME/field-companion-signing"
-keytool -genkeypair -v -storetype JKS \
-  -keystore "$HOME/field-companion-signing/release.jks" \
-  -alias field-companion-release -keyalg RSA -keysize 3072 -validity 10000
+keytool -genkeypair -v -storetype PKCS12 \
+  -keystore "$HOME/field-companion-signing/release.p12" \
+  -alias field-companion-release -keyalg RSA -keysize 4096 -validity 11000
 ```
 
-Keep the key and passwords outside the repository, with a protected backup and restricted access. **Losing the key prevents updates to installations signed with it.** Store the keystore contents and passwords as CI secrets. Materialize the keystore in a temporary directory and set `FC_KEYSTORE_FILE` for the build. Delete the file in a cleanup step at the end of the job, using `if: always()` in GitHub Actions so cleanup also runs when the build fails.
+Keep the key and password outside the repository, with a protected backup and restricted access. Losing the key prevents updates to installations signed with it.
+
+Under **Settings → Secrets and variables → Actions**, add these repository secrets.
+
+- `FC_KEYSTORE_BASE64` — base64 encoding of the entire `release.p12` file
+- `FC_KEYSTORE_PASSWORD` and `FC_KEY_PASSWORD` — the same PKCS12 password
+- `FC_KEY_ALIAS` — the key alias, `field-companion-release` in the example
+
+Set the repository variable `FC_RELEASE_CERT_SHA256` to the SHA-256 fingerprint of the signing certificate. Read it from the `SHA256` line in the output below. The workflow accepts upper- or lowercase hex, with or without colons.
+
+```sh
+keytool -list -v -storetype PKCS12 \
+  -keystore "$HOME/field-companion-signing/release.p12" -alias field-companion-release
+```
+
+Once the version and changelog section are on `main`, create and push an annotated tag from that commit. Replace `0.2.0` with the version in `version.properties`.
+
+```sh
+git switch main
+git pull --ff-only
+git tag -a v0.2.0 -m "Field Companion 0.2.0"
+git push origin refs/tags/v0.2.0
+```
+
+To run the workflow manually, use **Actions → Signed Android release → Run workflow** and enter an existing tag. The job builds the tagged commit and checks that the version and changelog agree with the tag and that the APK certificate matches the repository variable. For a new draft, review the version notes, signing fingerprint, APK and `.sha256` file before publishing. If a release already exists, the workflow uploads the files without changing its notes or publication status.
+
+## Local signing
 
 Provide these four environment variables, or the same entries in a Git-ignored `keystore.properties` file at the project root. Environment variables take precedence. Use an absolute keystore path.
 

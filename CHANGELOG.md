@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- The release workflow verifies and attaches the signed APK and checksum to an existing GitHub Release, or creates a draft with the version notes and certificate fingerprint.
+
 ### Fixed (offline trace and downloads)
 - The background space check counts the encrypted file size (header, nonce and GCM tag), not the plain image. Test: `PlanBackgroundDownloadTest` at the exact limit. (#4)
 - Tracing offline from a front port on a branched cable keeps that port: from the origin, every split takes the branch that leads back to the port asked for (else the trace starts at that port), and the other branches are still announced. Test: `OfflineTraceTest`. (#3)
