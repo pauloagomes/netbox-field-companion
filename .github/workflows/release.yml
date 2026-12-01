@@ -187,7 +187,7 @@ jobs:
           name: signed-release
           path: ${{ runner.temp }}/release-assets/
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7
           overwrite: true
 
   publish:
@@ -236,11 +236,26 @@ jobs:
           fi
 
           existing=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases/$release_id/assets?per_page=100")
+          is_incomplete() {
+            jq -e '(.state | type == "string") and (.state != "uploaded" or .size == 0)' >/dev/null
+          }
+
           missing=()
+          incomplete_ids=()
           for file in "${assets[@]}"; do
             asset="${file##*/}"
             remote=$(jq -c --arg name "$asset" '.[][] | select(.name == $name)' <<< "$existing")
             if [[ -z "$remote" ]]; then
+              missing+=("$file")
+              continue
+            fi
+            if is_incomplete <<< "$remote"; then
+              id=$(jq -r '.id' <<< "$remote")
+              if [[ ! "$id" =~ ^[1-9][0-9]*$ ]]; then
+                echo "::error::Invalid asset ID for incomplete release asset $asset."
+                exit 1
+              fi
+              incomplete_ids+=("$id")
               missing+=("$file")
               continue
             fi
@@ -252,6 +267,16 @@ jobs:
             fi
             printf 'Asset already verified: %s\n' "$asset"
           done
+          for id in "${incomplete_ids[@]}"; do
+            endpoint="repos/$GITHUB_REPOSITORY/releases/assets/$id"
+            remote=$(gh api "$endpoint")
+            if ! is_incomplete <<< "$remote"; then
+              echo "::error::Release asset $id changed during publication. Retry the job."
+              exit 1
+            fi
+            gh api --method DELETE "$endpoint"
+          done
+
           for file in "${missing[@]}"; do
             gh release upload "$TAG_NAME" "$file" --repo "$GITHUB_REPOSITORY"
           done

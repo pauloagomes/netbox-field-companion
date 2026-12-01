@@ -54,7 +54,9 @@ git push origin refs/tags/v0.2.0
 
 To run the workflow manually, use **Actions → Signed Android release → Run workflow**, select `main`, and enter the existing tag. The verify job checks the tag against the version in the tagged commit, requires that commit to be in the history of `main`, and runs the JVM tests. The owner then approves the signing job. It builds that exact commit and verifies the APK certificate against `FC_RELEASE_CERT_SHA256`.
 
-For a new draft, review the version notes, signing fingerprint, APK and `.sha256` file before publishing. For an existing release, the job checks any matching asset by SHA-256 and uploads only missing files. Existing assets with a different digest cause the job to fail. The release notes and publication status stay as they are.
+For a new draft, review the version notes, signing fingerprint, APK and `.sha256` file before publishing. For an existing release, the job checks completed assets by SHA-256, keeps matching files, and uploads missing files. It retries incomplete uploads after checking the other files. A completed file with a different digest causes the job to fail. The release notes and publication status stay as they are.
+
+The signing job retains its artifact for seven days. After it expires, run the entire workflow again for the same tag. This repeats verification and requires fresh approval for signing before publication. The publish job reuses any assets whose SHA-256 matches.
 
 ## Local signing
 
