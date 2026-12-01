@@ -237,7 +237,7 @@ jobs:
 
           existing=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases/$release_id/assets?per_page=100")
           is_incomplete() {
-            jq -e '(.state | type == "string") and (.state != "uploaded" or .size == 0)' >/dev/null
+            jq -e '.state == "starter" and .size == 0' >/dev/null
           }
 
           missing=()
@@ -261,7 +261,7 @@ jobs:
             fi
             checksum=$(sha256sum "$file")
             if ! jq -e --arg digest "sha256:${checksum%% *}" \
-                '.state == "uploaded" and .digest == $digest' <<< "$remote" >/dev/null; then
+                '.state == "uploaded" and (.size | numbers > 0) and .digest == $digest' <<< "$remote" >/dev/null; then
               echo "::error::Existing release asset $asset does not match the verified file."
               exit 1
             fi
