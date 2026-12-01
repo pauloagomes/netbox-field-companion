@@ -44,7 +44,7 @@ sha256sum -c field-companion-0.2.0.apk.sha256
 apksigner verify --print-certs field-companion-0.2.0.apk
 ```
 
-Check that both commands succeed and that the signer certificate's SHA-256 digest matches the fingerprint in the release notes and the expected value below. Ignore case and colon separators when comparing.
+Check that both commands succeed and that the signer certificate's SHA-256 digest matches the expected value below. Ignore case and colon separators when comparing. If the release notes include a fingerprint, use it as an additional reference.
 
 ```text
 78:AB:48:97:05:78:F1:73:49:BF:F7:B0:8D:88:06:D6:58:58:B8:A6:2F:1B:4F:37:C0:2B:79:73:2D:6B:77:25

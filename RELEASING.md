@@ -24,18 +24,24 @@ keytool -genkeypair -v -storetype PKCS12 \
 
 Keep the key and password outside the repository, with a protected backup and restricted access. Losing the key prevents updates to installations signed with it.
 
-Under **Settings → Secrets and variables → Actions**, add these repository secrets.
+Under **Settings → Environments**, create the `release` environment. Set the repository owner as the required reviewer and disable bypass of the protection rules. If the owner also starts the workflow, leave **Prevent self-review** off so they can approve it.
+
+Under **Deployment branches and tags**, select **Selected branches and tags** and add a tag rule `v*.*.*` and a branch rule `main`. GitHub applies those rules to the workflow run's ref. The branch rule allows a manual run from `main` to build a tag created before the workflow existed. The signing job still uses only the verified commit for the input tag.
+
+Move all four signing secrets into the `release` environment and remove the repository-level copies.
 
 - `FC_KEYSTORE_BASE64` — base64 encoding of the entire `release.p12` file
 - `FC_KEYSTORE_PASSWORD` and `FC_KEY_PASSWORD` — the same PKCS12 password
 - `FC_KEY_ALIAS` — the key alias, `field-companion-release` in the example
 
-Set the repository variable `FC_RELEASE_CERT_SHA256` to the SHA-256 fingerprint of the signing certificate. Read it from the `SHA256` line in the output below. The workflow accepts upper- or lowercase hex, with or without colons.
+Set the repository or `release` environment variable `FC_RELEASE_CERT_SHA256` to the SHA-256 fingerprint of the signing certificate. Read it from the `SHA256` line in the output below. The workflow accepts upper- or lowercase hex, with or without colons.
 
 ```sh
 keytool -list -v -storetype PKCS12 \
   -keystore "$HOME/field-companion-signing/release.p12" -alias field-companion-release
 ```
+
+Create an active tag ruleset targeting `v*`. Restrict creation, updates, and deletions. Use a bypass role held only by the repository owner (Repository admin for this personal repository).
 
 Once the version and changelog section are on `main`, create and push an annotated tag from that commit. Replace `0.2.0` with the version in `version.properties`.
 
@@ -46,7 +52,9 @@ git tag -a v0.2.0 -m "Field Companion 0.2.0"
 git push origin refs/tags/v0.2.0
 ```
 
-To run the workflow manually, use **Actions → Signed Android release → Run workflow** and enter an existing tag. The job builds the tagged commit and checks that the version and changelog agree with the tag and that the APK certificate matches the repository variable. For a new draft, review the version notes, signing fingerprint, APK and `.sha256` file before publishing. If a release already exists, the workflow uploads the files without changing its notes or publication status.
+To run the workflow manually, use **Actions → Signed Android release → Run workflow**, select `main`, and enter the existing tag. The verify job checks the tag against the version in the tagged commit, requires that commit to be in the history of `main`, and runs the JVM tests. The owner then approves the signing job. It builds that exact commit and verifies the APK certificate against `FC_RELEASE_CERT_SHA256`.
+
+For a new draft, review the version notes, signing fingerprint, APK and `.sha256` file before publishing. For an existing release, the job checks any matching asset by SHA-256 and uploads only missing files. Existing assets with a different digest cause the job to fail. The release notes and publication status stay as they are.
 
 ## Local signing
 

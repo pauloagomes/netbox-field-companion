@@ -12,18 +12,23 @@ on:
 
 permissions: {}
 
+concurrency:
+  group: signed-release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
 jobs:
-  release:
+  verify:
     permissions:
-      contents: write
+      contents: read
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    concurrency:
-      group: signed-release-${{ inputs.tag || github.ref_name }}
-      cancel-in-progress: false
-    defaults:
-      run:
-        shell: bash
+    outputs:
+      tag: ${{ steps.tag.outputs.name }}
+      sha: ${{ steps.source.outputs.sha }}
     steps:
       - name: Select the release tag
         id: tag
@@ -33,6 +38,9 @@ jobs:
           tag=$REQUESTED_TAG
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then
             tag=$GITHUB_REF_NAME
+          elif [[ "$GITHUB_REF" != refs/heads/main ]]; then
+            echo "::error::Run the workflow manually from main and enter the release tag as input."
+            exit 1
           fi
           if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::Expected a tag in vMAJOR.MINOR.PATCH format."
@@ -43,9 +51,11 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           ref: refs/tags/${{ steps.tag.outputs.name }}
+          fetch-depth: 0
           persist-credentials: false
 
-      - name: Check the version and extract its changelog
+      - name: Check the version and main ancestry
+        id: source
         env:
           TAG_NAME: ${{ steps.tag.outputs.name }}
         run: |
@@ -54,7 +64,49 @@ jobs:
             echo "::error::The tag must match VERSION_NAME in version.properties."
             exit 1
           fi
-          notes="$RUNNER_TEMP/field-companion-release-notes.md"
+          sha=$(git rev-parse HEAD)
+          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+          if ! git merge-base --is-ancestor "$sha" origin/main; then
+            echo "::error::The release tag must point to a commit already in main."
+            exit 1
+          fi
+          printf 'sha=%s\n' "$sha" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9 # v4.8.0
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Ensure the Android SDK is available
+        run: |
+          if [[ ! -x "$ANDROID_HOME/build-tools/35.0.0/apksigner" ||
+                ! -f "$ANDROID_HOME/platforms/android-35/android.jar" ]]; then
+            sdkmanager --install 'build-tools;35.0.0' 'platforms;android-35'
+          fi
+
+      - name: Run JVM tests
+        run: ./gradlew --no-daemon :core:test :netbox:test :app:testDebugUnitTest
+
+  sign:
+    needs: verify
+    environment: release
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: ${{ needs.verify.outputs.sha }}
+          persist-credentials: false
+
+      - name: Extract notes for the verified version
+        env:
+          TAG_NAME: ${{ needs.verify.outputs.tag }}
+        run: |
+          version=${TAG_NAME#v}
+          mkdir -p "$RUNNER_TEMP/release-assets"
+          notes="$RUNNER_TEMP/release-assets/field-companion-release-notes.md"
           awk -v version="$version" '
             /^##[[:space:]]/ {
               if (found) exit
@@ -80,7 +132,7 @@ jobs:
             sdkmanager --install 'build-tools;35.0.0' 'platforms;android-35'
           fi
 
-      - name: Test and build the signed release APK
+      - name: Build the signed release APK
         env:
           FC_KEYSTORE_BASE64: ${{ secrets.FC_KEYSTORE_BASE64 }}
           FC_KEYSTORE_PASSWORD: ${{ secrets.FC_KEYSTORE_PASSWORD }}
@@ -95,11 +147,11 @@ jobs:
           export FC_KEYSTORE_FILE="$RUNNER_TEMP/field-companion-release.p12"
           (umask 077; printf '%s' "$FC_KEYSTORE_BASE64" | base64 --decode > "$FC_KEYSTORE_FILE")
           unset FC_KEYSTORE_BASE64
-          ./gradlew --no-daemon :core:test :netbox:test :app:testDebugUnitTest :app:assembleRelease
+          ./gradlew --no-daemon :app:assembleRelease
 
       - name: Verify the signature and prepare release assets
         env:
-          TAG_NAME: ${{ steps.tag.outputs.name }}
+          TAG_NAME: ${{ needs.verify.outputs.tag }}
           FC_RELEASE_CERT_SHA256: ${{ vars.FC_RELEASE_CERT_SHA256 }}
         run: |
           normalize_fingerprint() {
@@ -121,28 +173,85 @@ jobs:
           fi
 
           name="field-companion-${TAG_NAME#v}.apk"
-          cp -- "$apk" "$RUNNER_TEMP/$name"
-          (cd "$RUNNER_TEMP" && sha256sum "$name" > "$name.sha256")
+          cp -- "$apk" "$RUNNER_TEMP/release-assets/$name"
+          (cd "$RUNNER_TEMP/release-assets" && sha256sum "$name" > "$name.sha256")
           printf '\n## APK verification\n\nSigning certificate SHA-256: %s\n' "$fingerprint" \
-            >> "$RUNNER_TEMP/field-companion-release-notes.md"
-
-      - name: Attach assets or create a draft GitHub release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG_NAME: ${{ steps.tag.outputs.name }}
-        run: |
-          name="field-companion-${TAG_NAME#v}.apk"
-          existing_tags=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')
-          assets=("$RUNNER_TEMP/$name" "$RUNNER_TEMP/$name.sha256")
-          if grep -Fxq -- "$TAG_NAME" <<< "$existing_tags"; then
-            gh release upload "$TAG_NAME" "${assets[@]}" --repo "$GITHUB_REPOSITORY"
-          else
-            gh release create "$TAG_NAME" "${assets[@]}" \
-              --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
-              --title "Field Companion $TAG_NAME" \
-              --notes-file "$RUNNER_TEMP/field-companion-release-notes.md"
-          fi
+            >> "$RUNNER_TEMP/release-assets/field-companion-release-notes.md"
 
       - name: Remove the release keystore
         if: always()
         run: rm -f -- "${RUNNER_TEMP:?}/field-companion-release.p12"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: signed-release
+          path: ${{ runner.temp }}/release-assets/
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+
+  publish:
+    needs: [verify, sign]
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: signed-release
+          path: ${{ runner.temp }}/signed-release
+
+      - name: Attach assets or create a draft GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ needs.verify.outputs.tag }}
+          VERIFIED_SHA: ${{ needs.verify.outputs.sha }}
+        run: |
+          tag_ref="refs/tags/$TAG_NAME"
+          refs=$(git ls-remote --exit-code "https://github.com/$GITHUB_REPOSITORY.git" "$tag_ref" "$tag_ref^{}")
+          current_sha=$(awk -v tag="$tag_ref" '
+            $2 == tag { direct = $1 }
+            $2 == tag "^{}" { peeled = $1 }
+            END { print (peeled ? peeled : direct) }
+          ' <<< "$refs")
+          if [[ "$current_sha" != "$VERIFIED_SHA" ]]; then
+            echo "::error::The release tag moved after verification."
+            exit 1
+          fi
+
+          name="field-companion-${TAG_NAME#v}.apk"
+          bundle="$RUNNER_TEMP/signed-release"
+          assets=("$bundle/$name" "$bundle/$name.sha256")
+          (cd "$bundle" && sha256sum --strict -c "$name.sha256")
+
+          releases=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100")
+          release_id=$(jq -r --arg tag "$TAG_NAME" '.[][] | select(.tag_name == $tag) | .id' <<< "$releases")
+          if [[ -z "$release_id" ]]; then
+            gh release create "$TAG_NAME" "${assets[@]}" \
+              --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
+              --title "Field Companion $TAG_NAME" \
+              --notes-file "$bundle/field-companion-release-notes.md"
+            exit
+          fi
+
+          existing=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases/$release_id/assets?per_page=100")
+          missing=()
+          for file in "${assets[@]}"; do
+            asset="${file##*/}"
+            remote=$(jq -c --arg name "$asset" '.[][] | select(.name == $name)' <<< "$existing")
+            if [[ -z "$remote" ]]; then
+              missing+=("$file")
+              continue
+            fi
+            checksum=$(sha256sum "$file")
+            if ! jq -e --arg digest "sha256:${checksum%% *}" \
+                '.state == "uploaded" and .digest == $digest' <<< "$remote" >/dev/null; then
+              echo "::error::Existing release asset $asset does not match the verified file."
+              exit 1
+            fi
+            printf 'Asset already verified: %s\n' "$asset"
+          done
+          for file in "${missing[@]}"; do
+            gh release upload "$TAG_NAME" "$file" --repo "$GITHUB_REPOSITORY"
+          done
