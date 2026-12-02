@@ -7,12 +7,18 @@ runner_temp=${RUNNER_TEMP:?Set RUNNER_TEMP to a writable directory}
 system_image="system-images;android-$api_level;google_apis;x86_64"
 avd_name="field-companion-api-$api_level"
 emulator_log="$runner_temp/android-emulator.log"
+cmdline_tools="$sdk/cmdline-tools/latest/bin"
 export ANDROID_AVD_HOME
 ANDROID_AVD_HOME=$(mktemp -d "$runner_temp/field-avd.XXXXXX")
 export ANDROID_SERIAL=emulator-5554
 
-sdkmanager --install emulator platform-tools "$system_image"
-avdmanager create avd --name "$avd_name" --package "$system_image" <<< no
+if [[ ! -x "$cmdline_tools/sdkmanager" || ! -x "$cmdline_tools/avdmanager" ]]; then
+    echo "::error::Android SDK command-line tools are missing from $cmdline_tools."
+    exit 1
+fi
+"$cmdline_tools/sdkmanager" --licenses < <(yes) >/dev/null
+"$cmdline_tools/sdkmanager" --install emulator platform-tools "$system_image"
+"$cmdline_tools/avdmanager" create avd --name "$avd_name" --package "$system_image" <<< no
 
 adb_cmd() {
     timeout 5s "$sdk/platform-tools/adb" -s "$ANDROID_SERIAL" "$@"
