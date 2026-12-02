@@ -11,6 +11,8 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.test.core.app.ApplicationProvider
 import br.com.fieldcompanion.AppLanguageChoice
@@ -122,6 +124,72 @@ class ScreenshotTest {
             compose.onNodeWithText("Scanner preview mounted").assertExists()
             compose.onNodeWithText(res.getString(R.string.scan_hint)).assertExists()
             compose.onNodeWithContentDescription(res.getString(R.string.a11y_close_scanner)).assertExists()
+        }
+    }
+
+    @Test fun tokenModeQrShortcutsRemainUsableAfterInvalidToken() {
+        val attempts = attempts(refusalStartsWait = false)
+        var payload = "nfc-login:v1?url=https%3A%2F%2Fnetbox.example.com&token=nbt_invalid"
+        val scanner: @Composable ((String) -> Unit, () -> Unit) -> Unit = { onCode, _ ->
+            Column {
+                Text("Scanner preview mounted")
+                Button(onClick = { onCode(payload) }) { Text("Use QR fixture") }
+            }
+        }
+        showScreen(ScreenVariant.PHONE, {
+            ActivityOverlayLayout {
+                SignIn(
+                    attempts,
+                    qrScannerContent = scanner,
+                    cameraRequest = { onGranted, _ -> { onGranted() } },
+                )
+            }
+        }) {
+            compose.onNodeWithText(res.getString(R.string.sign_in_qr_scan)).performClick()
+            compose.onNodeWithText("Use QR fixture").performClick()
+            compose.onNodeWithText(res.getString(R.string.settings_save)).performClick()
+            compose.onNodeWithText(res.getString(R.string.settings_invalid_token)).assertExists()
+            compose.onNodeWithText(res.getString(R.string.sign_in_qr_scan)).assertExists()
+            compose.onNodeWithText(res.getString(R.string.sign_in_qr_help_link)).assertExists()
+
+            payload = "nfc-login:v1?url=https%3A%2F%2Freplacement.example.com&token=new.key"
+            compose.onNodeWithText(res.getString(R.string.sign_in_qr_scan)).performClick()
+            compose.onNodeWithText("Scanner preview mounted").assertExists()
+            compose.onNodeWithText("Use QR fixture").performClick()
+            compose.onNodeWithText(res.getString(R.string.sign_in_qr_host, "replacement.example.com")).assertExists()
+            compose.onNodeWithText(res.getString(R.string.settings_token)).assertExists()
+        }
+    }
+
+    @Test fun passwordModeQrShortcutsRemainUsableAfterSignInFailure() {
+        val attempts = attempts(refusalStartsWait = false)
+        val payload = "nfc-login:v1?url=https%3A%2F%2Freplacement.example.com&user=field-tech&password=sample-pass"
+        val scanner: @Composable ((String) -> Unit, () -> Unit) -> Unit = { onCode, _ ->
+            Column {
+                Text("Scanner preview mounted")
+                Button(onClick = { onCode(payload) }) { Text("Use QR fixture") }
+            }
+        }
+        showScreen(ScreenVariant.PHONE, {
+            ActivityOverlayLayout {
+                SignIn(
+                    attempts,
+                    qrScannerContent = scanner,
+                    cameraRequest = { onGranted, _ -> { onGranted() } },
+                )
+            }
+        }) {
+            attempts.start { throw FieldError.Unauthorized }
+            compose.waitUntil(5_000) {
+                compose.onAllNodes(hasText(res.getString(R.string.sign_in_error_credentials))).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithText(res.getString(R.string.sign_in_qr_scan)).assertExists()
+            compose.onNodeWithText(res.getString(R.string.sign_in_qr_help_link)).assertExists()
+            compose.onNodeWithText(res.getString(R.string.sign_in_qr_scan)).performClick()
+            compose.onNodeWithText("Scanner preview mounted").assertExists()
+            compose.onNodeWithText("Use QR fixture").performClick()
+            compose.onNodeWithText(res.getString(R.string.sign_in_qr_host, "replacement.example.com")).assertExists()
+            compose.onNodeWithText(res.getString(R.string.sign_in_user)).assertExists()
         }
     }
 

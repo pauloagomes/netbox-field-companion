@@ -402,14 +402,14 @@ internal fun SignInScreen(
                 Button(onClick = { signInWithPassword() }, enabled = enabled && waitMillis == 0L) {
                     Text(stringResource(R.string.sign_in_submit))
                 }
-                if (!signedIn) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = requestCamera, enabled = enabled, modifier = Modifier.weight(1f)) {
-                            Text(stringResource(R.string.sign_in_qr_scan))
-                        }
-                        TextButton(onClick = { qrHelpOpen = true }, enabled = enabled, modifier = Modifier.weight(1f)) {
-                            Text(stringResource(R.string.sign_in_qr_help_link))
-                        }
+            }
+            if (!signedIn) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = requestCamera, enabled = enabled, modifier = Modifier.weight(1f)) {
+                        Text(stringResource(R.string.sign_in_qr_scan))
+                    }
+                    TextButton(onClick = { qrHelpOpen = true }, enabled = enabled, modifier = Modifier.weight(1f)) {
+                        Text(stringResource(R.string.sign_in_qr_help_link))
                     }
                 }
             }

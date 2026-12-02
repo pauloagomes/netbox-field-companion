@@ -3,6 +3,7 @@
 ## [Unreleased]
 - Recommends expiring API tokens before password credentials in sign-in QR instructions.
 - Fixes QR scanner hosting on initial sign-in and hides QR actions from the signed-in account screen until that flow is supported.
+- Keeps QR scan and help actions available in password and token sign-in modes after failed attempts.
 
 ### Added
 - Scan an in-app sign-in QR code for an HTTPS NetBox URL and credentials, with offline creation instructions and a certificate-trust flow that does not send a password before acceptance. (#8)
