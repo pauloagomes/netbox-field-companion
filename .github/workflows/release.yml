@@ -76,6 +76,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
 
       - name: Ensure the Android SDK is available
         run: |
@@ -86,7 +87,18 @@ jobs:
           fi
 
       - name: Run JVM tests
-        run: ./gradlew --no-daemon :core:test :netbox:test :app:testDebugUnitTest
+        run: |
+          tasks=(--no-daemon :core:test :netbox:test :app:testDebugUnitTest)
+          log=$(mktemp "$RUNNER_TEMP/verify-gradle.XXXXXX")
+          if ./gradlew "${tasks[@]}" 2>&1 | tee "$log"; then
+            exit 0
+          fi
+          if ! grep -Eq "Could not (GET|HEAD) 'https://(repo[.]maven[.]apache[.]org|repo1[.]maven[.]org)/maven2/[^']+'[.] Received status code (429|502|503|504) from server" "$log"; then
+            exit 1
+          fi
+          echo "::warning::Maven Central returned a transient HTTP error. Retrying once in 30 seconds."
+          sleep 30
+          ./gradlew "${tasks[@]}"
 
   sign:
     needs: verify
@@ -125,6 +137,7 @@ jobs:
             exit 1
           }
 
+      # Signing uses a fresh Gradle home so no Actions cache can supply signing inputs.
       - uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9 # v4.8.0
         with:
           distribution: temurin
