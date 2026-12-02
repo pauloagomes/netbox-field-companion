@@ -38,12 +38,12 @@ val sharedDebugKeystore = providers.environmentVariable("FC_DEBUG_KEYSTORE").orN
 
 android {
     namespace = "br.com.fieldcompanion"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "br.com.fieldcompanion"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         resourceConfigurations += listOf("en", "pt-rBR")
         versionCode = appVersion.code()
         versionName = appVersion.name()

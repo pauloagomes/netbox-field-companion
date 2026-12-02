@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api-level: [30, 34]
+        api-level: [30, 34, 36]
     steps:
       - uses: actions/checkout@v4
 
@@ -44,41 +44,16 @@ jobs:
       - name: Build the app and test APKs
         run: ./gradlew --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
 
-      - name: Cache the emulator image
-        uses: actions/cache@v4
-        id: avd-cache
-        with:
-          path: |
-            ~/.android/avd/*
-            ~/.android/adb*
-          key: avd-${{ matrix.api-level }}-x86_64-google_apis
-
-      - name: Create the emulator snapshot
-        if: steps.avd-cache.outputs.cache-hit != 'true'
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: ${{ matrix.api-level }}
-          target: google_apis
-          arch: x86_64
-          force-avd-creation: false
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          disable-animations: false
-          script: echo "Emulator snapshot ready"
-
       - name: Instrumented tests
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: ${{ matrix.api-level }}
-          target: google_apis
-          arch: x86_64
-          force-avd-creation: false
-          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          disable-animations: true
-          script: ./gradlew --no-daemon :app:connectedDebugAndroidTest
+        env:
+          ANDROID_API_LEVEL: ${{ matrix.api-level }}
+        run: bash scripts/run-android-instrumented-tests.sh "$ANDROID_API_LEVEL"
 
       - name: Test reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: instrumented-reports-api-${{ matrix.api-level }}
-          path: app/build/reports/androidTests/connected/
+          path: |
+            app/build/reports/androidTests/connected/
+            ${{ runner.temp }}/android-emulator.log

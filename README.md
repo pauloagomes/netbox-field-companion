@@ -23,11 +23,11 @@ The app follows the device language by default. In **Settings**, choose **System
 - Android 8.0 (API 26) or later.
 - NetBox 4.5 or later for online inventory features.
 - Optional NetBox plugins: `netbox-map` for floor plans and `netbox-ping` for server-side ping checks. The app remains usable without either plugin.
-- JDK 17 and Android SDK 35 to build from source.
+- JDK 17 and Android SDK 36 to build from source.
 
 ## Build and test
 
-Set `JAVA_HOME` to a JDK 17 installation and `ANDROID_HOME` to an Android SDK installation that includes platform 35 and the required build tools. Then run:
+Set `JAVA_HOME` to a JDK 17 installation and `ANDROID_HOME` to an Android SDK installation that includes platform 36 and the required build tools. Then run:
 
 ```sh
 ./gradlew :core:test :netbox:test :app:assembleDebug :app:lintDebug
@@ -62,12 +62,12 @@ For the original Portuguese documentation, see [docs/README.pt-BR.md](docs/READM
 
 ## 1. Opening the project
 
-1. Install Android Studio Ladybug (2024.2) or newer, JDK 17, and Android SDK 35.
+1. Install Android Studio Meerkat 2024.3.1 Patch 1 or newer, JDK 17, and Android SDK 36.
 2. Choose *File › Open* and select the project directory. Android Studio uses the Gradle 8.11.1 version declared by the wrapper.
 3. From a terminal, run `./gradlew :core:test :netbox:test :app:assembleDebug :app:lintDebug`.
 4. Run the app on an emulator or device. It opens on the **Find** tab with sample data.
 
-Versions are listed in `gradle/libs.versions.toml`: AGP 8.7.3, Kotlin 2.1.0, AppCompat 1.8.0 (per-app language support on older Android versions), Compose BOM 2024.12.01, Navigation 2.8.5, and Coroutines 1.9.0. Local storage uses Room 2.6.1 (KSP 2.1.0-1.0.29), SQLCipher `sqlcipher-android` 4.13.0, `androidx.sqlite` 2.4.0, and WorkManager 2.10.5. Instrumented tests use AndroidX Test runner 1.6.2 and ext-junit 1.2.1.
+Versions are listed in `gradle/libs.versions.toml`: AGP 8.9.1, Kotlin 2.1.0, AppCompat 1.8.0 (per-app language support on older Android versions), Compose BOM 2024.12.01, Navigation 2.8.5, and Coroutines 1.9.0. Local storage uses Room 2.6.1 (KSP 2.1.0-1.0.29), SQLCipher `sqlcipher-android` 4.13.0, `androidx.sqlite` 2.4.0, and WorkManager 2.10.5. Instrumented tests use AndroidX Test runner 1.6.2 and ext-junit 1.2.1.
 
 ### Modules
 
