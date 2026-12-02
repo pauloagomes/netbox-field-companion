@@ -1,43 +1,45 @@
 # Changelog
 
 ## [Unreleased]
+
+## [0.3.0] - 2026-12-02
+
+### Added
+
+- Scan an in-app sign-in QR code for an HTTPS NetBox URL and credentials, with offline creation instructions and a certificate-trust flow that does not send a password before acceptance. (#8)
+- Keep the Linux/macOS QR generator prompts out of the encoded payload by writing them to stderr.
+- The release workflow verifies and attaches the signed APK, signed Android App Bundle (AAB), and their checksums to an existing GitHub Release, or creates a draft with the version notes and certificate fingerprint.
+- "Try to reconnect" on the offline banner and on the offline notes that block an action (ping, photos, the Offline sites catalog): one check of NetBox per tap (`GET status/` with the session's client, pin and token, 5 s at most), a progress indicator meanwhile (repeat taps ignored), and "Still can't reach NetBox" for 4 s on failure, announced by TalkBack. Reached, the online state turns true and screens reload as when the network comes back. No new polling. `ConnectionRetry` (core), `ConnectivityMonitor.checkNow`, `OfflineNote` / `RetryConnectionButton`. Tests: `ConnectionRetryTest`, `OfflineRetryScreenshotTest` (offline, checking, failed).
+- Reachability checks are coordinated (`ReachabilityProbes`): each probe is numbered with the network it started on, and only the latest on the active network publishes, so a late result from the previous Wi-Fi, or one after the network was lost, is dropped. A tap during a running probe joins it. Taps within 2 s of the last check send nothing, and a new attempt cancels the previous failure timer. Tests: `ReachabilityProbesTest`, `ConnectionRetryTest`.
+- Contract for the Offline sites screens: `sitesCatalog`/`siteRegions`, `downloadEstimate` (NetBox `count` via `?limit=1`, bytes, time, requests, free space), `cancelDownload`, `downloadProgress` (stage, done/total, percent), `downloadedSites` (sync time, size, counts), `removeAllDownloads`, `refreshAll`; `DownloadEvent.Cancelled` and `NotEnoughSpace`. Implemented by `FakeFieldRepository` and `NetBoxFieldRepository`. Tests: `OfflineSitesContractTest`.
+- Full site copy: locations with their hierarchy, interfaces, front and rear ports with the NetBox 4.5 mappings, cables with both terminations and every IP of each device, written page by page into a staging area (`LocalStore.stageSite`) and swapped in with one transaction. Offline, the device detail shows ports and cables, and the trace follows the saved cables (same text as NetBox's trace). Tests: `FullSiteDownloadTest` (fields, pagination with a smaller server `MAX_PAGE_SIZE`, 429/503 with `Retry-After`, 403 at each stage, budget, cancellation, atomic swap, free space, catalog, offline trace equal to the online one), `LocalStoreContractTest` (staging, abort, inconsistent commit).
+- Room schema 3 with `MIGRATION_2_3` (additive: new tables and three nullable or defaulted columns; saved copies and the work list stay). Schemas exported to `app/schemas`. Test: `FieldDatabaseMigrationTest` (Robolectric: a schema 2 database built from `2.json`, opened by Room with the migration, which checks every table against schema 3).
+- Offline sites management from Account, Find and the Racks download card. It shows the searchable catalog, saved copy details, download estimates and cancellable progress, with confirmation before updating or deleting copies.
+- An Account preference can require an unmetered connection for newly scheduled offline downloads.
+- Offline sites reads queued, waiting and running downloads from WorkManager, so a job kept across an app restart still shows up (with "Waiting for Wi‑Fi" when it waits for an unmetered network) and can be cancelled. Deleting a site with an active job asks first and cancels it before deleting the copy. Jobs scheduled by older versions (no session tag) are found by unique name for the sites on screen. Tests: `WorkManagerDownloadSchedulerTest` (WorkManager test helper), `ScheduledDownloadTest`; screenshot `offline-sites-waiting-wifi`.
+- Before the first download on Android 13+, the screen offers the notification permission once, with a short reason. Downloads continue when it is denied.
+- The download estimate uses the same free-space rule as the download (`DownloadSpace`): Download stays disabled when the copy does not fit, with how much space to free, or when the free space can't be read.
+- Open-source readiness: Apache-2.0 license, English docs, contribution and security guides
+- Photo stamp labels and the default attachment name now use English resource strings, ready for a future pt-BR translation.
+- Add complete pt-BR translation (#7).
+- Add an in-account language selector synchronized with Android app-language settings.
+- Complete the Brazilian Portuguese translation of offline site management, including download notifications and space messages.
+
+### Fixed
+
 - Recommends expiring API tokens before password credentials in sign-in QR instructions.
 - Fixes QR scanner hosting on initial sign-in and hides QR actions from the signed-in account screen until that flow is supported.
 - Keeps QR scan and help actions available in password and token sign-in modes after failed attempts.
-
-### Added
-- Scan an in-app sign-in QR code for an HTTPS NetBox URL and credentials, with offline creation instructions and a certificate-trust flow that does not send a password before acceptance. (#8)
-- Keep the Linux/macOS QR generator prompts out of the encoded payload by writing them to stderr.
-
-### Added
-- The release workflow verifies and attaches the signed APK and checksum to an existing GitHub Release, or creates a draft with the version notes and certificate fingerprint.
-
-### Fixed (offline trace and downloads)
 - The background space check counts the encrypted file size (header, nonce and GCM tag), not the plain image. Test: `PlanBackgroundDownloadTest` at the exact limit. (#4)
 - Tracing offline from a front port on a branched cable keeps that port: from the origin, every split takes the branch that leads back to the port asked for (else the trace starts at that port), and the other branches are still announced. Test: `OfflineTraceTest`. (#3)
 - Saving a plan background keeps the 200 MiB reserve: free space is checked against the image size plus the reserve before each write, and below it the download stops and keeps the previous copy. The estimate counts each floor plan at the largest accepted background. Tests: `PlanBackgroundDownloadTest`. (#4)
 - From a front or rear port, the offline trace follows every pass-through port (front↔rear in a panel, rear↔rear over a cable) to the interfaces at both ends, with a loop guard, and starts at the lower-id end, so rear-to-rear panels no longer cut the path in half. Tests: `OfflineTraceTest`. (#3)
 - The trace screen asks the repository offline too, so a downloaded site shows its saved cable path (`OfflineTrace`) and only a site that is not downloaded says "Cable traces require access to NetBox". Tests: `OfflineTraceScreenshotTest` (screenshot `trace-offline`). (#2)
-
-### Fixed
 - Android emulator tests now check photo controls through the Activity’s Compose tree, accept normalized JPEGs without EXIF orientation, and expose the site image cleanup test to JUnit.
 - The Room rollback test now injects a write failure after removing a site’s previous rows and verifies that SQLite restores the entire saved copy and its sync time.
-
-### Added (offline retry)
-- "Try to reconnect" on the offline banner and on the offline notes that block an action (ping, photos, the Offline sites catalog): one check of NetBox per tap (`GET status/` with the session's client, pin and token, 5 s at most), a progress indicator meanwhile (repeat taps ignored), and "Still can't reach NetBox" for 4 s on failure, announced by TalkBack. Reached, the online state turns true and screens reload as when the network comes back. No new polling. `ConnectionRetry` (core), `ConnectivityMonitor.checkNow`, `OfflineNote` / `RetryConnectionButton`. Tests: `ConnectionRetryTest`, `OfflineRetryScreenshotTest` (offline, checking, failed).
-- Reachability checks are coordinated (`ReachabilityProbes`): each probe is numbered with the network it started on, and only the latest on the active network publishes, so a late result from the previous Wi-Fi, or one after the network was lost, is dropped. A tap during a running probe joins it. Taps within 2 s of the last check send nothing, and a new attempt cancels the previous failure timer. Tests: `ReachabilityProbesTest`, `ConnectionRetryTest`.
-
-### Fixed
 - Download notifications and their channel use the app language. Changing language also regenerates the photo preview from its clean image and keeps the sign-in draft in memory through activity recreation.
 - Saving a verified connection clears the pasted token from the account draft. A photo with a failed stamp can be sent only after a successful retry or after turning off the stamp.
 - APK resources are limited to English and Brazilian Portuguese, including library strings.
-
-### Added (offline sites, data part — issue #4)
-- Contract for the Offline sites screens: `sitesCatalog`/`siteRegions`, `downloadEstimate` (NetBox `count` via `?limit=1`, bytes, time, requests, free space), `cancelDownload`, `downloadProgress` (stage, done/total, percent), `downloadedSites` (sync time, size, counts), `removeAllDownloads`, `refreshAll`; `DownloadEvent.Cancelled` and `NotEnoughSpace`. Implemented by `FakeFieldRepository` and `NetBoxFieldRepository`. Tests: `OfflineSitesContractTest`.
-- Full site copy: locations with their hierarchy, interfaces, front and rear ports with the NetBox 4.5 mappings, cables with both terminations and every IP of each device, written page by page into a staging area (`LocalStore.stageSite`) and swapped in with one transaction. Offline, the device detail shows ports and cables, and the trace follows the saved cables (same text as NetBox's trace). Tests: `FullSiteDownloadTest` (fields, pagination with a smaller server `MAX_PAGE_SIZE`, 429/503 with `Retry-After`, 403 at each stage, budget, cancellation, atomic swap, free space, catalog, offline trace equal to the online one), `LocalStoreContractTest` (staging, abort, inconsistent commit).
-- Room schema 3 with `MIGRATION_2_3` (additive: new tables and three nullable or defaulted columns; saved copies and the work list stay). Schemas exported to `app/schemas`. Test: `FieldDatabaseMigrationTest` (Robolectric: a schema 2 database built from `2.json`, opened by Room with the migration, which checks every table against schema 3).
-
-### Fixed (review of the offline-sites integration)
 - Site downloads run as a long-running WorkManager job: a dataSync foreground service (manifest: `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC`, `POST_NOTIFICATIONS`, `SystemForegroundService` typed `dataSync`) with its own notification channel, progress (step and percent) and a Cancel action, so a full copy is not cut at WorkManager's ~10 minutes. Without the notification permission the download still runs. Test: `SiteDownloadWorkerTest` (11 virtual minutes; `work-testing` 2.10.5, test only).
 - One free-space rule for the screen and the download (`DownloadSpace`): twice the estimate plus a 200 MiB reserve. Unknown free space no longer passes (`DownloadEvent.NotEnoughSpace.freeSpaceKnown`), and the reserve is checked between pages: below it, the download stops and keeps the previous copy.
 - Memory: port mappings and IPs are written to staging page by page (search IPs are derived from the staged IPs at the commit), nested objects (link peers, endpoints, terminations, mappings) count against the download's item budget, and free text (names, labels, descriptions, DNS names) is cut at 1,024 characters.
@@ -48,33 +50,10 @@
 - Download notifications appear after the session and download lock are ready. They are private on the lock screen, and Cancel reaches the scheduled request even when the app session is unavailable. Tests: `SiteDownloadWorkerTest`, `QueuedSiteDownloadWorkerTest`.
 - Trace: where a path splits (several far ends of a cable, a front port mapped to several rear ports), the first branch is shown and marked "Path branches; showing the first", online and offline. Test: `OfflineTraceTest`.
 - `Retry-After` beyond a day (or past `Long`) gives up instead of overflowing into a negative wait. Tests in `FullSiteDownloadTest`.
-
-### Changed (downloads)
 - Download pages of 1,000 with `?fields=`, 150 ms apart; `FetchLimits.DOWNLOAD` raised to 400 MB, 1.2 million objects, 6,000 requests and one hour for a full site. HTTP 429/503 during a download is retried up to 4 times (`Retry-After` up to 60 s, else 1–8 s backoff); screen reads are not retried.
-
-### Added (offline sites, screens — issue #4)
-- Offline sites management from Account, Find and the Racks download card. It shows the searchable catalog, saved copy details, download estimates and cancellable progress, with confirmation before updating or deleting copies.
-- An Account preference can require an unmetered connection for newly scheduled offline downloads.
-- Offline sites reads queued, waiting and running downloads from WorkManager, so a job kept across an app restart still shows up (with "Waiting for Wi‑Fi" when it waits for an unmetered network) and can be cancelled. Deleting a site with an active job asks first and cancels it before deleting the copy. Jobs scheduled by older versions (no session tag) are found by unique name for the sites on screen. Tests: `WorkManagerDownloadSchedulerTest` (WorkManager test helper), `ScheduledDownloadTest`; screenshot `offline-sites-waiting-wifi`.
-- Before the first download on Android 13+, the screen offers the notification permission once, with a short reason. Downloads continue when it is denied.
-- The download estimate uses the same free-space rule as the download (`DownloadSpace`): Download stays disabled when the copy does not fit, with how much space to free, or when the free space can't be read.
-
-### Changed
-- Open-source readiness: Apache-2.0 license, English docs, contribution and security guides
-- Photo stamp labels and the default attachment name now use English resource strings, ready for a future pt-BR translation.
 - Pin Bouncy Castle to 1.87 in test dependencies (CVE fixes).
-- Add complete pt-BR translation (#7).
-- Add an in-account language selector synchronized with Android app-language settings.
-- Complete the Brazilian Portuguese translation of offline site management, including download notifications and space messages.
-
-### Fixed
-
 - Photo screenshot tests no longer wait on a timer: photos decode on the composition's thread in tests (`LocalPhotoDecodeContext`), so the Compose test clock covers the decode.
 - Photo preview, full-screen viewing and barcode scanning run in the Activity window so their controls use the same system insets as the rest of the app. The upload preview reserves space for Cancel and Send, with 48 dp touch targets, and scrolls the stamp settings and notices when space is limited.
-
-### Future work
-
-- Show available app updates in the app.
 
 ## [0.2.0]
 

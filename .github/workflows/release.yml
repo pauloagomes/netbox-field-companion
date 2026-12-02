@@ -29,6 +29,7 @@ jobs:
     outputs:
       tag: ${{ steps.tag.outputs.name }}
       sha: ${{ steps.source.outputs.sha }}
+      aab: ${{ steps.source.outputs.aab }}
     steps:
       - name: Select the release tag
         id: tag
@@ -70,7 +71,12 @@ jobs:
             echo "::error::The release tag must point to a commit already in main."
             exit 1
           fi
-          printf 'sha=%s\n' "$sha" >> "$GITHUB_OUTPUT"
+          # Releases before 0.3.0 shipped only an APK.
+          aab=true
+          if [[ "$version" =~ ^0\.[012]\. ]]; then
+            aab=false
+          fi
+          printf 'sha=%s\naab=%s\n' "$sha" "$aab" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9 # v4.8.0
         with:
@@ -132,8 +138,9 @@ jobs:
             sdkmanager --install 'build-tools;35.0.0' 'platforms;android-35'
           fi
 
-      - name: Build the signed release APK
+      - name: Build signed release files
         env:
+          BUILD_AAB: ${{ needs.verify.outputs.aab }}
           FC_KEYSTORE_BASE64: ${{ secrets.FC_KEYSTORE_BASE64 }}
           FC_KEYSTORE_PASSWORD: ${{ secrets.FC_KEYSTORE_PASSWORD }}
           FC_KEY_PASSWORD: ${{ secrets.FC_KEY_PASSWORD }}
@@ -147,10 +154,15 @@ jobs:
           export FC_KEYSTORE_FILE="$RUNNER_TEMP/field-companion-release.p12"
           (umask 077; printf '%s' "$FC_KEYSTORE_BASE64" | base64 --decode > "$FC_KEYSTORE_FILE")
           unset FC_KEYSTORE_BASE64
-          ./gradlew --no-daemon :app:assembleRelease
+          tasks=(:app:assembleRelease)
+          if [[ "$BUILD_AAB" == true ]]; then
+            tasks+=(:app:bundleRelease)
+          fi
+          ./gradlew --no-daemon "${tasks[@]}"
 
-      - name: Verify the signature and prepare release assets
+      - name: Verify signatures and prepare release assets
         env:
+          BUILD_AAB: ${{ needs.verify.outputs.aab }}
           TAG_NAME: ${{ needs.verify.outputs.tag }}
           FC_RELEASE_CERT_SHA256: ${{ vars.FC_RELEASE_CERT_SHA256 }}
         run: |
@@ -172,11 +184,18 @@ jobs:
             exit 1
           fi
 
-          name="field-companion-${TAG_NAME#v}.apk"
-          cp -- "$apk" "$RUNNER_TEMP/release-assets/$name"
-          (cd "$RUNNER_TEMP/release-assets" && sha256sum "$name" > "$name.sha256")
-          printf '\n## APK verification\n\nSigning certificate SHA-256: %s\n' "$fingerprint" \
-            >> "$RUNNER_TEMP/release-assets/field-companion-release-notes.md"
+          name="field-companion-${TAG_NAME#v}"
+          assets="$RUNNER_TEMP/release-assets"
+          cp -- "$apk" "$assets/$name.apk"
+          (cd "$assets" && sha256sum "$name.apk" > "$name.apk.sha256")
+          if [[ "$BUILD_AAB" == true ]]; then
+            aab=app/build/outputs/bundle/release/app-release.aab
+            java .github/scripts/VerifyBundleSignature.java "$aab" "$expected"
+            cp -- "$aab" "$assets/$name.aab"
+            (cd "$assets" && sha256sum "$name.aab" > "$name.aab.sha256")
+          fi
+          printf '\n## Signature verification\n\nSigning certificate SHA-256: %s\n' "$fingerprint" \
+            >> "$assets/field-companion-release-notes.md"
 
       - name: Remove the release keystore
         if: always()
@@ -207,6 +226,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG_NAME: ${{ needs.verify.outputs.tag }}
           VERIFIED_SHA: ${{ needs.verify.outputs.sha }}
+          BUILD_AAB: ${{ needs.verify.outputs.aab }}
         run: |
           tag_ref="refs/tags/$TAG_NAME"
           refs=$(git ls-remote --exit-code "https://github.com/$GITHUB_REPOSITORY.git" "$tag_ref" "$tag_ref^{}")
@@ -220,10 +240,14 @@ jobs:
             exit 1
           fi
 
-          name="field-companion-${TAG_NAME#v}.apk"
+          name="field-companion-${TAG_NAME#v}"
           bundle="$RUNNER_TEMP/signed-release"
-          assets=("$bundle/$name" "$bundle/$name.sha256")
-          (cd "$bundle" && sha256sum --strict -c "$name.sha256")
+          assets=("$bundle/$name.apk" "$bundle/$name.apk.sha256")
+          (cd "$bundle" && sha256sum --strict -c "$name.apk.sha256")
+          if [[ "$BUILD_AAB" == true ]]; then
+            assets+=("$bundle/$name.aab" "$bundle/$name.aab.sha256")
+            (cd "$bundle" && sha256sum --strict -c "$name.aab.sha256")
+          fi
 
           releases=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100")
           release_id=$(jq -r --arg tag "$TAG_NAME" '.[][] | select(.tag_name == $tag) | .id' <<< "$releases")
