@@ -242,12 +242,16 @@ The app checks the version, HTTPS URL, field names, duplicates and payload size.
 ```sh
 python3 -c '
 from getpass import getpass
+import sys
 from urllib.parse import urlencode
-url = input("NetBox HTTPS URL: ")
-kind = input("Password or token? [p/t]: ").strip().lower()
+print("NetBox HTTPS URL: ", end="", file=sys.stderr)
+url = input()
+print("Password or token? [p/t]: ", end="", file=sys.stderr)
+kind = input().strip().lower()
 fields = {"url": url}
 if kind == "p":
-    fields["user"] = input("NetBox user name: ")
+    print("NetBox user name: ", end="", file=sys.stderr)
+    fields["user"] = input()
     fields["password"] = getpass("NetBox password: ")
 elif kind == "t":
     fields["token"] = getpass("NetBox API token: ")
