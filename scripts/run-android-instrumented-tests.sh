@@ -33,8 +33,12 @@ boot_ready() {
 }
 
 # Quick Boot could restore the completed property before system services are usable.
+gpu_mode=swiftshader_indirect
+if [[ $api_level == 30 ]]; then
+    gpu_mode=swiftshader
+fi
 "$sdk/emulator/emulator" -avd "$avd_name" -port 5554 -cores 2 \
-    -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none \
+    -no-window -gpu "$gpu_mode" -noaudio -no-boot-anim -camera-back none \
     -no-snapshot > "$emulator_log" 2>&1 </dev/null &
 emulator_pid=$!
 trap 'adb_cmd emu kill >/dev/null 2>&1 || kill "$emulator_pid" 2>/dev/null || true' EXIT
@@ -51,9 +55,31 @@ until boot_ready; do
     sleep 2
 done
 
-adb_cmd shell input keyevent 82
-for setting in window_animation_scale transition_animation_scale animator_duration_scale; do
-    adb_cmd shell settings put global "$setting" 0
-done
+prepare_adb_command() {
+    local start=$SECONDS status=0
+    printf 'Preparing Android API %s with adb %s\n' "$api_level" "$*"
+    timeout 15s "$sdk/platform-tools/adb" -s "$ANDROID_SERIAL" "$@" || status=$?
+    printf 'adb %s finished in %ss (exit %s)\n' "$*" "$((SECONDS - start))" "$status"
+    return "$status"
+}
+
+prepare_device() {
+    local setting
+    prepare_adb_command shell input keyevent 82 || return
+    for setting in window_animation_scale transition_animation_scale animator_duration_scale; do
+        prepare_adb_command shell settings put global "$setting" 0 || return
+    done
+}
+
+if ! prepare_device; then
+    echo '::warning::ADB preparation failed. Retrying once in 5 seconds.'
+    sleep 5
+    if ! prepare_device; then
+        echo '::error::ADB preparation failed on both attempts.'
+        adb_cmd shell service list || true
+        adb_cmd logcat -d -b crash -t 80 || true
+        exit 1
+    fi
+fi
 
 ./gradlew --no-daemon :app:connectedDebugAndroidTest
