@@ -73,11 +73,15 @@ private fun hasCamera(context: Context) =
  * offline). The first value read goes to [onCode]; frames are analysed in memory and never saved.
  */
 @Composable
-fun LabelScanner(onCode: (String) -> Unit, onClose: () -> Unit) {
+fun LabelScanner(
+    onCode: (String) -> Unit,
+    onClose: () -> Unit,
+    cameraPreview: @Composable ((String) -> Unit) -> Unit = { CameraPreview(it) },
+) {
     PresentActivityOverlay {
         ActivityOverlaySurface(stringResource(R.string.a11y_scan), color = Color.Black, onBack = onClose) {
             Box(Modifier.fillMaxSize()) {
-                CameraPreview(onCode)
+                cameraPreview(onCode)
                 Text(
                     stringResource(R.string.scan_hint),
                     style = Field.type.sub,

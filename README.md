@@ -222,6 +222,71 @@ On-device data is accessed through the `LocalStore` interface (`core/.../data/lo
 - A missing or refused image (404, another host, invalid type or size) does not fail the download: the floor plan shows its grid. Network loss or a rejected token still fails the download as before.
 - `MapsScreen` decodes files off the main thread using a power-of-two `inSampleSize` (at most 2048 px on the longer side), then scales the image to `gridWidth × tileSize` by `gridHeight × tileSize`. Online, a floor plan uses the downloaded copy's image; without a copy, it shows only the grid. Sample data still uses `PlanBackground.Sketch`.
 
+### Create a sign-in QR code
+
+The scanner accepts only these in-app payloads (the QR code is not a web link and is never opened as a deep link). Prefer an API token with an expiration; use a password only as an alternative:
+
+- **Recommended — API token:** `nfc-login:v1?url=<percent-encoded-HTTPS-URL>&token=<percent-encoded-token>`
+- **Alternative — password sign-in:** `nfc-login:v1?url=<percent-encoded-HTTPS-URL>&user=<percent-encoded-user>&password=<percent-encoded-password>`
+
+Fictitious examples using `netbox.example.com` and sample-only values:
+
+```text
+nfc-login:v1?url=https%3A%2F%2Fnetbox.example.com&token=Example%21OnlyToken
+nfc-login:v1?url=https%3A%2F%2Fnetbox.example.com&user=field.user&password=Example%21Only
+```
+
+The app checks the version, HTTPS URL, field names, duplicates and payload size. Scanning fills the form and highlights the host; it does not contact NetBox until you tap **Sign in** or **Save**. The credential stays in memory while the certificate warning is open. It is discarded if you cancel, leave sign-in or the process ends. An untrusted certificate must be accepted before a password is sent.
+
+**Linux or macOS (qrencode).** Install `qrencode` from your operating system's trusted package manager. The script below prompts for the URL, user name and credential; the password or token is hidden while typing. It encodes every field and pipes the payload directly to `qrencode`, so the secret is not in shell history or process arguments. Choose `t` for the recommended API token or `p` for the password alternative:
+
+```sh
+python3 -c '
+from getpass import getpass
+import sys
+from urllib.parse import urlencode
+print("NetBox HTTPS URL: ", end="", file=sys.stderr)
+url = input()
+print("API token (recommended) or password? [t/p]: ", end="", file=sys.stderr)
+kind = input().strip().lower()
+fields = {"url": url}
+if kind == "t":
+    fields["token"] = getpass("NetBox API token: ")
+elif kind == "p":
+    print("NetBox user name: ", end="", file=sys.stderr)
+    fields["user"] = input()
+    fields["password"] = getpass("NetBox password: ")
+else:
+    raise SystemExit("Choose t or p")
+print("nfc-login:v1?" + urlencode(fields))
+' | qrencode -o sign-in.png
+```
+
+**Windows (offline).** On a trusted workstation, prepare local wheels for Python `qrcode[pil]` and its dependencies in advance. Then install only from that offline wheel directory and run this script; it uses the same hidden prompt and URL encoding without sending data to a service. Choose `t` for the recommended API token or `p` for the password alternative:
+
+```powershell
+py -m pip install --no-index --find-links .\trusted-wheels "qrcode[pil]"
+@'
+from getpass import getpass
+from urllib.parse import urlencode
+import qrcode
+url = input("NetBox HTTPS URL: ")
+kind = input("API token (recommended) or password? [t/p]: ").strip().lower()
+fields = {"url": url}
+if kind == "t":
+    fields["token"] = getpass("NetBox API token: ")
+elif kind == "p":
+    fields["user"] = input("NetBox user name: ")
+    fields["password"] = getpass("NetBox password: ")
+else:
+    raise SystemExit("Choose t or p")
+qrcode.make("nfc-login:v1?" + urlencode(fields)).save("sign-in.png")
+'@ | Set-Content -Encoding utf8 .\make-sign-in-qr.py
+py .\make-sign-in-qr.py
+```
+
+Never use an online QR generator. Treat both the PNG and a printed QR code as credentials, delete the image after use, and do not leave it in shared folders or backups. The app never generates a QR code or displays the scanned credential.
+
 ### 4.5 Camera label scanning — implemented
 
 - The Find screen has a **Scan** button. `CAMERA` permission is requested only after the user taps it; if permission is denied, a message appears and manual search remains available.

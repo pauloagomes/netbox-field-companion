@@ -12,6 +12,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -22,6 +23,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -51,11 +53,14 @@ import br.com.fieldcompanion.data.local.SessionGeneration
 import br.com.fieldcompanion.data.local.PendingTokenRevocations
 import br.com.fieldcompanion.data.local.SignInAttempts
 import br.com.fieldcompanion.data.local.RevocationUnconfirmed
+import br.com.fieldcompanion.data.scan.SignInQrCode
 import br.com.fieldcompanion.netbox.NetBoxClient
 import br.com.fieldcompanion.netbox.NetBoxStatus
 import br.com.fieldcompanion.netbox.CertificateDetails
 import br.com.fieldcompanion.netbox.UntrustedCertificate
 import br.com.fieldcompanion.ui.photos.PhotoStampSettings
+import br.com.fieldcompanion.ui.scan.LabelScanner
+import br.com.fieldcompanion.ui.scan.rememberCameraRequest
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -82,8 +87,16 @@ internal fun SignInScreen(
     onOpenOfflineSites: (() -> Unit)? = null,
     draft: SignInDraftViewModel = viewModel(),
     sessionGeneration: SessionGeneration? = credentials?.generation,
+    qrScannerContent: @Composable ((String) -> Unit, () -> Unit) -> Unit = { onCode, onClose ->
+        LabelScanner(onCode = onCode, onClose = onClose)
+    },
+    cameraRequest: @Composable (onGranted: () -> Unit, onDenied: () -> Unit) -> () -> Unit = { onGranted, onDenied ->
+        rememberCameraRequest(onGranted = onGranted, onDenied = onDenied)
+    },
 ) {
     var photoSettingsOpen by rememberSaveable { mutableStateOf(false) }
+    var qrScannerOpen by remember { mutableStateOf(false) }
+    var qrHelpOpen by remember { mutableStateOf(false) }
     LaunchedEffect(draft, credentials, sessionGeneration) {
         draft.forAccount(credentials, sessionGeneration)
     }
@@ -119,6 +132,10 @@ internal fun SignInScreen(
     val enabled = !testing && !signingIn && !busy && !cleanupRequired
     val destination = canonicalUrlOrNull(url)
     val usesSavedDestination = credentials?.url?.let(::canonicalUrlOrNull)?.let { it == destination } == true
+    val requestCamera = cameraRequest(
+        { qrScannerOpen = true },
+        { feedback = res.getString(R.string.sign_in_qr_camera_denied); feedbackIsError = true },
+    )
 
     fun saveVerified(verified: NetBoxClient.VerifiedConnection) {
         visible = false
@@ -148,7 +165,7 @@ internal fun SignInScreen(
         val pin = accepted?.takeIf { it.first == target }?.second
             ?: credentials?.takeIf { usesSavedDestination }?.certificateSha256
         val attemptPassword = password
-        password = ""
+        if (!draft.hasScannedPassword) password = ""
         visible = false
         val attemptUser = username
         val started = passwordSignIn.start {
@@ -188,6 +205,7 @@ internal fun SignInScreen(
             FieldError.NotFound -> res.getString(R.string.settings_error_not_found)
             else -> res.getString(R.string.settings_error_server)
         }
+        if (failure !is UntrustedCertificate) draft.discardScannedCredential()
     }
 
     /** [accepting] is the SHA-256 the user just accepted in the warning; it then holds for this URL. */
@@ -201,6 +219,7 @@ internal fun SignInScreen(
                 if (trusting == null) input else input.withCertificate(trusting),
             )
         } catch (error: InvalidSettings) {
+            draft.discardScannedCredential()
             feedbackIsError = true
             feedback = res.getString(
                 when (error.reason) {
@@ -215,6 +234,7 @@ internal fun SignInScreen(
             )
             return
         } catch (_: IllegalArgumentException) {
+            draft.discardScannedCredential()
             feedbackIsError = true
             feedback = res.getString(R.string.settings_check_input)
             return
@@ -242,6 +262,7 @@ internal fun SignInScreen(
                 feedback = res.getString(R.string.settings_untrusted_feedback)
                 untrusted = UntrustedPrompt(failure.certificate, save)
             } catch (failure: FieldError) {
+                draft.discardScannedCredential()
                 feedbackIsError = true
                 feedback = res.getString(
                     when (failure) {
@@ -281,6 +302,7 @@ internal fun SignInScreen(
                     if (canonicalUrlOrNull(it) != destination) {
                         token = ""
                         password = "" // never carried over to another address
+                        draft.discardScannedCredential()
                         accepted = null
                         visible = false
                     }
@@ -294,20 +316,30 @@ internal fun SignInScreen(
                 singleLine = true,
                 enabled = enabled,
             )
+            draft.scannedHostOrNull()?.let { host ->
+                Text(stringResource(R.string.sign_in_qr_host, host), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+            }
             if (tokenMode) {
                 OutlinedTextField(
                     value = token,
-                    onValueChange = { token = it; feedback = null; feedbackIsError = false },
+                    onValueChange = {
+                        token = it
+                        if (it.isEmpty()) draft.markScannedCredentialCleared()
+                        feedback = null
+                        feedbackIsError = false
+                    },
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text(stringResource(R.string.settings_token)) },
                     placeholder = if (usesSavedDestination) ({ Text(stringResource(R.string.settings_token_saved)) }) else null,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
                     singleLine = true,
                     enabled = enabled,
-                    visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
-                    trailingIcon = {
-                        TextButton(onClick = { visible = !visible }, enabled = enabled && token.isNotEmpty()) {
-                            Text(stringResource(if (visible) R.string.settings_hide_token else R.string.settings_show_token))
+                    visualTransformation = if (visible && draft.canRevealCredential) VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = if (!draft.canRevealCredential) null else {
+                        {
+                            TextButton(onClick = { visible = !visible }, enabled = enabled && token.isNotEmpty()) {
+                                Text(stringResource(if (visible) R.string.settings_hide_token else R.string.settings_show_token))
+                            }
                         }
                     },
                 )
@@ -323,16 +355,23 @@ internal fun SignInScreen(
                 )
                 OutlinedTextField(
                     value = password,
-                    onValueChange = { password = it; feedback = null; feedbackIsError = false },
+                    onValueChange = {
+                        password = it
+                        if (it.isEmpty()) draft.markScannedCredentialCleared()
+                        feedback = null
+                        feedbackIsError = false
+                    },
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text(stringResource(R.string.sign_in_password)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
                     singleLine = true,
                     enabled = enabled,
-                    visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
-                    trailingIcon = {
-                        TextButton(onClick = { visible = !visible }, enabled = enabled && password.isNotEmpty()) {
-                            Text(stringResource(if (visible) R.string.sign_in_hide_password else R.string.sign_in_show_password))
+                    visualTransformation = if (visible && draft.canRevealCredential) VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = if (!draft.canRevealCredential) null else {
+                        {
+                            TextButton(onClick = { visible = !visible }, enabled = enabled && password.isNotEmpty()) {
+                                Text(stringResource(if (visible) R.string.sign_in_hide_password else R.string.sign_in_show_password))
+                            }
                         }
                     },
                 )
@@ -354,7 +393,9 @@ internal fun SignInScreen(
                 )
             }
             if (tokenMode) {
-                TextButton(onClick = { connect(save = false) }, enabled = enabled) { Text(stringResource(R.string.settings_test)) }
+                if (!draft.hasScannedCredential) {
+                    TextButton(onClick = { connect(save = false) }, enabled = enabled) { Text(stringResource(R.string.settings_test)) }
+                }
                 Button(onClick = { connect(save = true) }, enabled = enabled) { Text(stringResource(R.string.settings_save)) }
             } else {
                 if (waitMillis > 0) Text(stringResource(R.string.sign_in_retry_wait))
@@ -362,9 +403,20 @@ internal fun SignInScreen(
                     Text(stringResource(R.string.sign_in_submit))
                 }
             }
+            if (!signedIn) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = requestCamera, enabled = enabled, modifier = Modifier.weight(1f)) {
+                        Text(stringResource(R.string.sign_in_qr_scan))
+                    }
+                    TextButton(onClick = { qrHelpOpen = true }, enabled = enabled, modifier = Modifier.weight(1f)) {
+                        Text(stringResource(R.string.sign_in_qr_help_link))
+                    }
+                }
+            }
             TextButton(
                 onClick = {
                     password = ""
+                    draft.discardScannedCredential()
                     tokenMode = !tokenMode
                     visible = false
                     feedback = null
@@ -397,9 +449,42 @@ internal fun SignInScreen(
         PhotoStampSettings(onClose = { photoSettingsOpen = false })
     }
 
+    if (qrScannerOpen && !signedIn && !cleanupRequired) {
+        qrScannerContent(
+            { raw ->
+                qrScannerOpen = false
+                when (val parsed = SignInQrCode.parse(raw)) {
+                    is SignInQrCode.Password, is SignInQrCode.Token -> {
+                        draft.applyScanned(parsed)
+                        visible = false
+                        feedback = res.getString(R.string.sign_in_qr_scanned)
+                        feedbackIsError = false
+                    }
+                    is SignInQrCode.Invalid -> {
+                        draft.discardScannedCredential()
+                        feedback = res.getString(
+                            when (parsed.reason) {
+                                SignInQrCode.Error.TOO_LARGE -> R.string.sign_in_qr_too_large
+                                SignInQrCode.Error.INVALID_URL -> R.string.sign_in_qr_https_required
+                                SignInQrCode.Error.EMPTY, SignInQrCode.Error.INVALID_FORMAT,
+                                SignInQrCode.Error.UNSUPPORTED_VERSION, SignInQrCode.Error.INVALID_CREDENTIALS -> R.string.sign_in_qr_invalid
+                            },
+                        )
+                        feedbackIsError = true
+                    }
+                }
+            },
+            { qrScannerOpen = false; draft.discardScannedCredential() },
+        )
+    }
+
+    if (qrHelpOpen && !signedIn && !cleanupRequired) {
+        SignInQrHelpScreen(onClose = { qrHelpOpen = false; draft.discardScannedCredential() })
+    }
+
     pendingAccountChange?.let { verified ->
         AlertDialog(
-            onDismissRequest = { pendingAccountChange = null },
+            onDismissRequest = { pendingAccountChange = null; draft.discardScannedCredential() },
             title = { Text(stringResource(R.string.settings_replace_title)) },
             text = { Text(stringResource(R.string.settings_replace_text)) },
             confirmButton = {
@@ -408,13 +493,13 @@ internal fun SignInScreen(
                     saveVerified(verified)
                 }) { Text(stringResource(R.string.settings_save)) }
             },
-            dismissButton = { TextButton(onClick = { pendingAccountChange = null }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { TextButton(onClick = { pendingAccountChange = null; draft.discardScannedCredential() }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 
     if (confirmReplace) {
         AlertDialog(
-            onDismissRequest = { confirmReplace = false },
+            onDismissRequest = { confirmReplace = false; draft.discardScannedCredential() },
             title = { Text(stringResource(R.string.settings_replace_title)) },
             text = { Text(stringResource(R.string.settings_replace_text)) },
             confirmButton = {
@@ -423,7 +508,7 @@ internal fun SignInScreen(
                     signInWithPassword(confirmed = true)
                 }) { Text(stringResource(R.string.sign_in_submit)) }
             },
-            dismissButton = { TextButton(onClick = { confirmReplace = false }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { TextButton(onClick = { confirmReplace = false; draft.discardScannedCredential() }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 
@@ -433,7 +518,7 @@ internal fun SignInScreen(
         // Only a certificate for this URL's own host name or IP can be trusted; never another name.
         val acceptable = current && details.matchesHost
         AlertDialog(
-            onDismissRequest = { untrusted = null },
+            onDismissRequest = { untrusted = null; draft.discardScannedCredential() },
             title = { Text(stringResource(R.string.settings_untrusted_title)) },
             text = {
                 Column(
@@ -458,18 +543,22 @@ internal fun SignInScreen(
                     TextButton(onClick = {
                         untrusted = null
                         if (prompt.password) {
-                            password = ""
-                            visible = false
                             canonicalUrlOrNull(url)?.let { accepted = it to details.sha256 }
-                            feedback = res.getString(R.string.sign_in_reenter_password)
-                            feedbackIsError = false
+                            if (draft.hasScannedPassword) {
+                                signInWithPassword(confirmed = true)
+                            } else {
+                                password = ""
+                                visible = false
+                                feedback = res.getString(R.string.sign_in_reenter_password)
+                                feedbackIsError = false
+                            }
                         } else {
                             connect(prompt.save, accepting = details.sha256)
                         }
                     }) { Text(stringResource(R.string.settings_untrusted_continue)) }
                 }
             },
-            dismissButton = { TextButton(onClick = { untrusted = null }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { TextButton(onClick = { untrusted = null; draft.discardScannedCredential() }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 

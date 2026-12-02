@@ -13,7 +13,9 @@ import androidx.lifecycle.lifecycleScope
 import br.com.fieldcompanion.data.local.InMemoryPendingTokenRevocations
 import br.com.fieldcompanion.data.local.SignInAttempts
 import br.com.fieldcompanion.data.local.SignInCooldown
+import br.com.fieldcompanion.data.scan.SignInQrCode
 import br.com.fieldcompanion.netbox.NetBoxClient
+import br.com.fieldcompanion.ui.components.ActivityOverlayLayout
 import br.com.fieldcompanion.ui.theme.FieldTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -32,8 +34,9 @@ import org.robolectric.annotation.GraphicsMode
 class SignInDraftTest {
     @get:Rule val compose = createEmptyComposeRule()
 
-    class DraftActivity : ComponentActivity() {
+    open class DraftActivity : ComponentActivity() {
         internal val draft by viewModels<SignInDraftViewModel>()
+        internal open val signedIn: Boolean get() = false
 
         override fun onCreate(savedInstanceState: Bundle?) {
             super.onCreate(savedInstanceState)
@@ -43,11 +46,13 @@ class SignInDraftTest {
             val revocations = InMemoryPendingTokenRevocations()
             setContent {
                 FieldTheme {
-                    SignInScreen(
-                        credentials = null, signedIn = false, busy = false, cleanupRequired = false,
-                        error = null, pendingRevocations = revocations, passwordSignIn = attempts,
-                        onSave = {}, onSampleData = null, onSignOut = {}, onBack = {}, draft = draft,
-                    )
+                    ActivityOverlayLayout {
+                        SignInScreen(
+                            credentials = null, signedIn = signedIn, busy = false, cleanupRequired = false,
+                            error = null, pendingRevocations = revocations, passwordSignIn = attempts,
+                            onSave = {}, onSampleData = null, onSignOut = {}, onBack = {}, draft = draft,
+                        )
+                    }
                 }
             }
         }
@@ -66,7 +71,6 @@ class SignInDraftTest {
                 original.username.value = "example-user"
                 original.token.value = token
             }
-            compose.waitForIdle()
             val saved = Bundle()
             activity.saveInstanceState(saved)
             assertNoSecrets(saved, password, token)
@@ -87,6 +91,58 @@ class SignInDraftTest {
             } finally {
                 fresh.pause().stop().destroy()
             }
+        } finally {
+            activity.pause().stop().destroy()
+        }
+    }
+
+
+    @Test fun scannedPasswordIsRetainedOnlyInTheActivityViewModelAndDiscardClearsIt() {
+        val activity = Robolectric.buildActivity(DraftActivity::class.java).setup()
+        try {
+            val draft = activity.get().draft
+            val scanned = SignInQrCode.parse(
+                "nfc-login:v1?url=https%3A%2F%2Fnetbox.example.com&user=field.user&password=fixture-secret",
+            )
+            draft.applyScanned(scanned)
+            val saved = Bundle()
+            activity.saveInstanceState(saved)
+            assertNoSecrets(saved, "fixture-secret")
+            activity.recreate()
+            compose.waitForIdle()
+            assertSame(draft, activity.get().draft)
+            assertEquals("fixture-secret", activity.get().draft.password.value)
+            val fresh = Robolectric.buildActivity(DraftActivity::class.java).setup(saved)
+            try {
+                assertEquals("", fresh.get().draft.password.value)
+                assertFalse(fresh.get().draft.hasScannedCredential)
+            } finally {
+                fresh.pause().stop().destroy()
+            }
+            activity.get().draft.discardScannedCredential()
+            assertEquals("", activity.get().draft.password.value)
+            assertFalse(activity.get().draft.hasScannedCredential)
+        } finally {
+            activity.pause().stop().destroy()
+        }
+    }
+
+    @Test fun scannedCredentialsKeepTheirProvenanceUntilClearedAndCannotBeRevealed() {
+        val activity = Robolectric.buildActivity(DraftActivity::class.java).setup()
+        try {
+            val draft = activity.get().draft
+            draft.applyScanned(
+                SignInQrCode.parse(
+                    "nfc-login:v1?url=https%3A%2F%2Fnetbox.example.com&user=field.user&password=fixture-secret",
+                ),
+            )
+            draft.username.value = "changed-user"
+            assertEquals(true, draft.hasScannedCredential)
+            assertFalse(draft.canRevealCredential)
+            draft.password.value = ""
+            draft.markScannedCredentialCleared()
+            assertEquals(false, draft.hasScannedCredential)
+            assertEquals(true, draft.canRevealCredential)
         } finally {
             activity.pause().stop().destroy()
         }

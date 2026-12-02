@@ -24,6 +24,7 @@ import androidx.compose.ui.res.stringResource
 import br.com.fieldcompanion.currentAppLanguage
 import br.com.fieldcompanion.setAppLanguage
 import br.com.fieldcompanion.ui.FieldApp
+import br.com.fieldcompanion.ui.components.ActivityOverlayLayout
 import br.com.fieldcompanion.ui.screens.SignInDraftViewModel
 import br.com.fieldcompanion.ui.screens.SignInScreen
 import br.com.fieldcompanion.ui.theme.FieldTheme
@@ -65,36 +66,38 @@ class MainActivity : AppCompatActivity() {
                     !ready -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator()
                     }
-                    showSettings -> SignInScreen(
-                        draft = signInDraft,
-                        sessionGeneration = current?.generation,
-                        credentials = current?.credentials,
-                        signedIn = current != null,
-                        busy = busy,
-                        cleanupRequired = cleanup,
-                        error = message?.let { stringResource(it) },
-                        pendingRevocations = session.pendingRevocations,
-                        passwordSignIn = session.passwordSignIn,
-                        onSave = session::save,
-                        onSampleData = if (BuildConfig.DEBUG && current == null && !cleanup) ({
-                            signInDraft.discard()
-                            session.useSampleData()
-                        }) else null,
-                        onSignOut = {
-                            signInDraft.discard()
-                            session.signOut()
-                        },
-                        onBack = {
-                            signInDraft.discard()
-                            settingsOpen = false
-                        },
-                        selectedLanguage = currentAppLanguage(this@MainActivity),
-                        onSelectLanguage = { setAppLanguage(this@MainActivity, it) },
-                        onOpenOfflineSites = {
-                            signInDraft.discard()
-                            offlineSitesFromSettings = true
-                        },
-                    )
+                    showSettings -> ActivityOverlayLayout(Modifier.fillMaxSize()) {
+                        SignInScreen(
+                            draft = signInDraft,
+                            sessionGeneration = current?.generation,
+                            credentials = current?.credentials,
+                            signedIn = current != null,
+                            busy = busy,
+                            cleanupRequired = cleanup,
+                            error = message?.let { stringResource(it) },
+                            pendingRevocations = session.pendingRevocations,
+                            passwordSignIn = session.passwordSignIn,
+                            onSave = session::save,
+                            onSampleData = if (BuildConfig.DEBUG && current == null && !cleanup) ({
+                                signInDraft.discard()
+                                session.useSampleData()
+                            }) else null,
+                            onSignOut = {
+                                signInDraft.discard()
+                                session.signOut()
+                            },
+                            onBack = {
+                                signInDraft.discard()
+                                settingsOpen = false
+                            },
+                            selectedLanguage = currentAppLanguage(this@MainActivity),
+                            onSelectLanguage = { setAppLanguage(this@MainActivity, it) },
+                            onOpenOfflineSites = {
+                                signInDraft.discard()
+                                offlineSitesFromSettings = true
+                            },
+                        )
+                    }
                     current != null -> key(current.generation.value, current.credentials?.certificateSha256) {
                         SideEffect { setSecure(false) }
                         FieldApp(

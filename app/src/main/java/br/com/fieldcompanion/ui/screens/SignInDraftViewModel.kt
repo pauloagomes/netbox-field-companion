@@ -4,6 +4,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
 import br.com.fieldcompanion.data.local.NetBoxCredentials
 import br.com.fieldcompanion.data.local.SessionGeneration
+import br.com.fieldcompanion.data.scan.SignInQrCode
 
 /** Activity-scoped draft. Nothing here is written to saved instance state. */
 internal class SignInDraftViewModel : ViewModel() {
@@ -12,6 +13,49 @@ internal class SignInDraftViewModel : ViewModel() {
     val tokenMode = mutableStateOf(false)
     val password = mutableStateOf("")
     val token = mutableStateOf("")
+
+    private var scannedKind: ScannedKind? = null
+
+    private enum class ScannedKind { PASSWORD, TOKEN }
+
+    val hasScannedPassword: Boolean get() = scannedKind == ScannedKind.PASSWORD
+    val hasScannedCredential: Boolean get() = scannedKind != null
+    val canRevealCredential: Boolean get() = scannedKind == null
+    fun scannedHostOrNull(): String? = if (hasScannedCredential) runCatching { java.net.URI(url.value).host }.getOrNull() else null
+
+    /** Applies parsed credentials to the masked form; secrets remain only in this ViewModel. */
+    fun applyScanned(code: SignInQrCode) {
+        when (code) {
+            is SignInQrCode.Password -> {
+                url.value = code.url
+                username.value = code.username
+                password.value = code.password
+                token.value = ""
+                tokenMode.value = false
+                scannedKind = ScannedKind.PASSWORD
+            }
+            is SignInQrCode.Token -> {
+                url.value = code.url
+                username.value = ""
+                password.value = ""
+                token.value = code.token
+                tokenMode.value = true
+                scannedKind = ScannedKind.TOKEN
+            }
+            is SignInQrCode.Invalid -> Unit
+        }
+    }
+
+    /** Drops QR provenance only after the scanned secret itself has been cleared. */
+    fun markScannedCredentialCleared() { scannedKind = null }
+
+    /** A cancelled/failed QR attempt must not leave its secret in the form. */
+    fun discardScannedCredential() {
+        if (scannedKind == null) return
+        password.value = ""
+        token.value = ""
+        scannedKind = null
+    }
 
     private data class Account(
         val generation: SessionGeneration?,
@@ -36,6 +80,8 @@ internal class SignInDraftViewModel : ViewModel() {
 
     fun deliverVerifiedSave(onSave: () -> Unit) {
         token.value = ""
+        password.value = ""
+        scannedKind = null
         onSave()
     }
 
@@ -46,5 +92,6 @@ internal class SignInDraftViewModel : ViewModel() {
         tokenMode.value = false
         password.value = ""
         token.value = ""
+        scannedKind = null
     }
 }

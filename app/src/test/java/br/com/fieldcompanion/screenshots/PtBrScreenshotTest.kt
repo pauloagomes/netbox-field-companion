@@ -130,7 +130,10 @@ class PtBrScreenshotTest {
     @Test fun signInPtBr() {
         val tries = attempts(refusalStartsWait = false)
         showScreen(ScreenVariant.PHONE, { SignIn(tries) }, localeQualifier = "pt-rBR", check = {
-            compose.waitForIdle()
+            compose.waitUntil(5_000) {
+                compose.onAllNodes(hasText(res.getString(R.string.sign_in_qr_scan))).fetchSemanticsNodes().isNotEmpty()
+            }
+            assertTrue(compose.onAllNodes(hasText(res.getString(R.string.sign_in_qr_help_link))).fetchSemanticsNodes().isNotEmpty())
             assertNoKnownEnglishText()
             captureScreen("pt-br-sign-in", ScreenVariant.PHONE)
         })

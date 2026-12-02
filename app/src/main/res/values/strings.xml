@@ -441,4 +441,19 @@
     <string name="photo_stamp_tenant_prefix">Tenant</string>
     <string name="photo_stamp_technician_prefix">Technician</string>
     <string name="photo_stamp_gps_prefix">GPS</string>
+    <string name="sign_in_qr_scan">Scan QR code</string>
+    <string name="sign_in_qr_help_link">How to create a QR code</string>
+    <string name="sign_in_qr_camera_denied">Camera access was denied. Enter your credentials instead, or allow camera access in Settings.</string>
+    <string name="sign_in_qr_scanned">QR code read. Review the details, then tap Sign in or Save.</string>
+    <string name="sign_in_qr_host">NetBox host: %1$s</string>
+    <string name="sign_in_qr_invalid">This is not a valid sign-in QR code. Check its format and try again.</string>
+    <string name="sign_in_qr_too_large">This sign-in QR code is too large.</string>
+    <string name="sign_in_qr_https_required">The sign-in QR code must use an HTTPS NetBox URL.</string>
+    <string name="sign_in_qr_help_title">Create a sign-in QR code</string>
+    <string name="sign_in_qr_help_body">Create the code on a trusted device and scan it here. Prefer an API token with an expiration; use a password only as an alternative. Reading the code only fills this form; nothing is sent until you tap Sign in or Save. The app never creates QR codes or displays your credentials.</string>
+    <string name="sign_in_qr_help_password_format">nfc-login:v1?url=&lt;encoded-https-url&gt;&amp;user=&lt;encoded-user&gt;&amp;password=&lt;encoded-password&gt;</string>
+    <string name="sign_in_qr_help_token_format">nfc-login:v1?url=&lt;encoded-https-url&gt;&amp;token=&lt;encoded-token&gt;</string>
+    <string name="sign_in_qr_help_warning">Never use an online QR generator. Delete the image after use: a printed QR code is a credential.</string>
+    <string name="sign_in_qr_readme_link">Open the README guide</string>
+    <string name="sign_in_qr_readme_url">https://github.com/pauloagomes/netbox-field-companion#create-a-sign-in-qr-code</string>
 </resources>
