@@ -125,6 +125,22 @@ class ScreenshotTest {
         }
     }
 
+    @Test fun qrHelpRecommendsTokenBeforePasswordInBothLanguages() {
+        listOf("en", "pt-rBR").forEach { language ->
+            val attempts = attempts(refusalStartsWait = false)
+            showScreen(ScreenVariant.PHONE, {
+                ActivityOverlayLayout { SignIn(attempts) }
+            }, localeQualifier = language) {
+                compose.onNodeWithText(res.getString(R.string.sign_in_qr_help_link)).performClick()
+                val body = res.getString(R.string.sign_in_qr_help_body)
+                val token = compose.onNodeWithText(res.getString(R.string.sign_in_qr_help_token_format)).fetchSemanticsNode()
+                val password = compose.onNodeWithText(res.getString(R.string.sign_in_qr_help_password_format)).fetchSemanticsNode()
+                assertTrue("QR guidance must recommend an expiring API token in $language", body.contains(if (language == "en") "Prefer an API token with an expiration" else "Prefira um token de API com validade"))
+                assertTrue("The token format must appear before the password alternative in $language", token.boundsInRoot.top < password.boundsInRoot.top)
+            }
+        }
+    }
+
     @Test fun signInRejected() = ScreenVariant.entries.forEach { variant ->
         val attempts = attempts(refusalStartsWait = false)
         showScreen(variant, { SignIn(attempts, credentials = SAVED_ACCOUNT) }) {

@@ -30,8 +30,8 @@ internal fun SignInQrHelpScreen(onClose: () -> Unit) {
         ) {
             Text(stringResource(R.string.sign_in_qr_help_title), style = MaterialTheme.typography.headlineSmall)
             Text(stringResource(R.string.sign_in_qr_help_body))
-            Text(stringResource(R.string.sign_in_qr_help_password_format), fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
             Text(stringResource(R.string.sign_in_qr_help_token_format), fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+            Text(stringResource(R.string.sign_in_qr_help_password_format), fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
             Text(stringResource(R.string.sign_in_qr_help_warning))
             TextButton(onClick = {
                 runCatching {

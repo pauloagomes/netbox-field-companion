@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+- Recommends expiring API tokens before password credentials in sign-in QR instructions.
 - Fixes QR scanner hosting on initial sign-in and hides QR actions from the signed-in account screen until that flow is supported.
 
 ### Added
