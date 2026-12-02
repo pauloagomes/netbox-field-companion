@@ -20,6 +20,7 @@ internal class SignInDraftViewModel : ViewModel() {
 
     val hasScannedPassword: Boolean get() = scannedKind == ScannedKind.PASSWORD
     val hasScannedCredential: Boolean get() = scannedKind != null
+    val canRevealCredential: Boolean get() = scannedKind == null
     fun scannedHostOrNull(): String? = if (hasScannedCredential) runCatching { java.net.URI(url.value).host }.getOrNull() else null
 
     /** Applies parsed credentials to the masked form; secrets remain only in this ViewModel. */
@@ -45,8 +46,8 @@ internal class SignInDraftViewModel : ViewModel() {
         }
     }
 
-    /** Drops the scan marker when the user edits the scanned form manually. */
-    fun markManuallyEdited() { scannedKind = null }
+    /** Drops QR provenance only after the scanned secret itself has been cleared. */
+    fun markScannedCredentialCleared() { scannedKind = null }
 
     /** A cancelled/failed QR attempt must not leave its secret in the form. */
     fun discardScannedCredential() {

@@ -5,8 +5,12 @@ import java.nio.charset.StandardCharsets
 
 /** Credentials encoded for an in-person sign-in. Never log or persist this value. */
 sealed interface SignInQrCode {
-    data class Password(val url: String, val username: String, val password: String) : SignInQrCode
-    data class Token(val url: String, val token: String) : SignInQrCode
+    data class Password(val url: String, val username: String, val password: String) : SignInQrCode {
+        override fun toString() = "Password(url=$url, username=$username, password=[REDACTED])"
+    }
+    data class Token(val url: String, val token: String) : SignInQrCode {
+        override fun toString() = "Token(url=$url, token=[REDACTED])"
+    }
 
     enum class Error { EMPTY, TOO_LARGE, INVALID_FORMAT, UNSUPPORTED_VERSION, INVALID_URL, INVALID_CREDENTIALS }
     data class Invalid(val reason: Error) : SignInQrCode

@@ -15,6 +15,15 @@ class SignInQrCodeTest {
         )
     }
 
+    @Test fun credentialPayloadToStringRedactsSecrets() {
+        val password = SignInQrCode.parse(
+            "nfc-login:v1?url=https%3A%2F%2Fnetbox.example.com&user=field.user&password=private-password",
+        )
+        val token = SignInQrCode.parse("nfc-login:v1?url=https%3A%2F%2Fnetbox.example.com&token=private-token")
+        assertEquals(false, password.toString().contains("private-password"))
+        assertEquals(false, token.toString().contains("private-token"))
+    }
+
     @Test fun rejectsUnsupportedVersionsUnknownDuplicateConflictingAndMissingParameters() {
         assertEquals(SignInQrCode.Invalid(SignInQrCode.Error.UNSUPPORTED_VERSION), SignInQrCode.parse("nfc-login:v2?url=x"))
         assertEquals(SignInQrCode.Invalid(SignInQrCode.Error.INVALID_FORMAT), SignInQrCode.parse("nfc-login:v1?url=x&extra=y"))

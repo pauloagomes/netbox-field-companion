@@ -316,24 +316,31 @@ internal fun SignInScreen(
             if (tokenMode) {
                 OutlinedTextField(
                     value = token,
-                    onValueChange = { token = it; draft.markManuallyEdited(); feedback = null; feedbackIsError = false },
+                    onValueChange = {
+                        token = it
+                        if (it.isEmpty()) draft.markScannedCredentialCleared()
+                        feedback = null
+                        feedbackIsError = false
+                    },
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text(stringResource(R.string.settings_token)) },
                     placeholder = if (usesSavedDestination) ({ Text(stringResource(R.string.settings_token_saved)) }) else null,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
                     singleLine = true,
                     enabled = enabled,
-                    visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
-                    trailingIcon = {
-                        TextButton(onClick = { visible = !visible }, enabled = enabled && token.isNotEmpty()) {
-                            Text(stringResource(if (visible) R.string.settings_hide_token else R.string.settings_show_token))
+                    visualTransformation = if (visible && draft.canRevealCredential) VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = if (!draft.canRevealCredential) null else {
+                        {
+                            TextButton(onClick = { visible = !visible }, enabled = enabled && token.isNotEmpty()) {
+                                Text(stringResource(if (visible) R.string.settings_hide_token else R.string.settings_show_token))
+                            }
                         }
                     },
                 )
             } else {
                 OutlinedTextField(
                     value = username,
-                    onValueChange = { username = it; draft.markManuallyEdited(); feedback = null; feedbackIsError = false },
+                    onValueChange = { username = it; feedback = null; feedbackIsError = false },
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text(stringResource(R.string.sign_in_user)) },
                     keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
@@ -342,16 +349,23 @@ internal fun SignInScreen(
                 )
                 OutlinedTextField(
                     value = password,
-                    onValueChange = { password = it; draft.markManuallyEdited(); feedback = null; feedbackIsError = false },
+                    onValueChange = {
+                        password = it
+                        if (it.isEmpty()) draft.markScannedCredentialCleared()
+                        feedback = null
+                        feedbackIsError = false
+                    },
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text(stringResource(R.string.sign_in_password)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
                     singleLine = true,
                     enabled = enabled,
-                    visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
-                    trailingIcon = {
-                        TextButton(onClick = { visible = !visible }, enabled = enabled && password.isNotEmpty()) {
-                            Text(stringResource(if (visible) R.string.sign_in_hide_password else R.string.sign_in_show_password))
+                    visualTransformation = if (visible && draft.canRevealCredential) VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = if (!draft.canRevealCredential) null else {
+                        {
+                            TextButton(onClick = { visible = !visible }, enabled = enabled && password.isNotEmpty()) {
+                                Text(stringResource(if (visible) R.string.sign_in_hide_password else R.string.sign_in_show_password))
+                            }
                         }
                     },
                 )

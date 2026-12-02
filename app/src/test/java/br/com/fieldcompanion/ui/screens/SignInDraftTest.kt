@@ -123,6 +123,27 @@ class SignInDraftTest {
         }
     }
 
+    @Test fun scannedCredentialsKeepTheirProvenanceUntilClearedAndCannotBeRevealed() {
+        val activity = Robolectric.buildActivity(DraftActivity::class.java).setup()
+        try {
+            val draft = activity.get().draft
+            draft.applyScanned(
+                SignInQrCode.parse(
+                    "nfc-login:v1?url=https%3A%2F%2Fnetbox.example.com&user=field.user&password=fixture-secret",
+                ),
+            )
+            draft.username.value = "changed-user"
+            assertEquals(true, draft.hasScannedCredential)
+            assertFalse(draft.canRevealCredential)
+            draft.password.value = ""
+            draft.markScannedCredentialCleared()
+            assertEquals(false, draft.hasScannedCredential)
+            assertEquals(true, draft.canRevealCredential)
+        } finally {
+            activity.pause().stop().destroy()
+        }
+    }
+
     private fun assertNoSecrets(saved: Bundle, vararg secrets: String) {
         val parcel = Parcel.obtain()
         try {
