@@ -15,6 +15,7 @@ import br.com.fieldcompanion.data.local.SignInAttempts
 import br.com.fieldcompanion.data.local.SignInCooldown
 import br.com.fieldcompanion.data.scan.SignInQrCode
 import br.com.fieldcompanion.netbox.NetBoxClient
+import br.com.fieldcompanion.ui.components.ActivityOverlayLayout
 import br.com.fieldcompanion.ui.theme.FieldTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -33,8 +34,9 @@ import org.robolectric.annotation.GraphicsMode
 class SignInDraftTest {
     @get:Rule val compose = createEmptyComposeRule()
 
-    class DraftActivity : ComponentActivity() {
+    open class DraftActivity : ComponentActivity() {
         internal val draft by viewModels<SignInDraftViewModel>()
+        internal open val signedIn: Boolean get() = false
 
         override fun onCreate(savedInstanceState: Bundle?) {
             super.onCreate(savedInstanceState)
@@ -44,11 +46,13 @@ class SignInDraftTest {
             val revocations = InMemoryPendingTokenRevocations()
             setContent {
                 FieldTheme {
-                    SignInScreen(
-                        credentials = null, signedIn = false, busy = false, cleanupRequired = false,
-                        error = null, pendingRevocations = revocations, passwordSignIn = attempts,
-                        onSave = {}, onSampleData = null, onSignOut = {}, onBack = {}, draft = draft,
-                    )
+                    ActivityOverlayLayout {
+                        SignInScreen(
+                            credentials = null, signedIn = signedIn, busy = false, cleanupRequired = false,
+                            error = null, pendingRevocations = revocations, passwordSignIn = attempts,
+                            onSave = {}, onSampleData = null, onSignOut = {}, onBack = {}, draft = draft,
+                        )
+                    }
                 }
             }
         }

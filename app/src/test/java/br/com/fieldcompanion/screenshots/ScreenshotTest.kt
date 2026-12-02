@@ -6,8 +6,12 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.material3.Text
 import androidx.test.core.app.ApplicationProvider
 import br.com.fieldcompanion.AppLanguageChoice
 import br.com.fieldcompanion.R
@@ -19,7 +23,9 @@ import br.com.fieldcompanion.data.local.SignInAttempts
 import br.com.fieldcompanion.data.local.SignInCooldown
 import br.com.fieldcompanion.netbox.NetBoxClient
 import br.com.fieldcompanion.ui.LocalRepository
+import br.com.fieldcompanion.ui.components.ActivityOverlayLayout
 import br.com.fieldcompanion.ui.photos.PhotoStampSettings
+import br.com.fieldcompanion.ui.scan.LabelScanner
 import br.com.fieldcompanion.ui.screens.DeviceScreen
 import br.com.fieldcompanion.ui.screens.SignInScreen
 import kotlinx.coroutines.CoroutineScope
@@ -66,6 +72,8 @@ class ScreenshotTest {
         credentials: NetBoxCredentials? = null,
         signedIn: Boolean = false,
         selectedLanguage: AppLanguageChoice = AppLanguageChoice.SYSTEM_DEFAULT,
+        qrScannerContent: (@Composable ((String) -> Unit, () -> Unit) -> Unit)? = null,
+        cameraRequest: (@Composable (onGranted: () -> Unit, onDenied: () -> Unit) -> () -> Unit)? = null,
     ) = SignInScreen(
         credentials = credentials,
         signedIn = signedIn,
@@ -81,6 +89,10 @@ class ScreenshotTest {
         selectedLanguage = selectedLanguage,
         onSelectLanguage = {},
         appVersion = "1.0.0" to 1,
+        qrScannerContent = qrScannerContent ?: { onCode, onClose -> LabelScanner(onCode, onClose) },
+        cameraRequest = cameraRequest ?: { onGranted, onDenied ->
+            br.com.fieldcompanion.ui.scan.rememberCameraRequest(onGranted, onDenied)
+        },
     )
 
     @Test fun signIn() = ScreenVariant.entries.forEach { variant ->
@@ -90,6 +102,26 @@ class ScreenshotTest {
             compose.waitUntil(5_000) { compose.onAllNodes(hasText(scan)).fetchSemanticsNodes().isNotEmpty() }
             assertTrue(compose.onAllNodes(hasText(res.getString(R.string.sign_in_qr_help_link))).fetchSemanticsNodes().isNotEmpty())
             captureScreen("sign-in", variant)
+        }
+    }
+
+    @Test fun initialSignInScanTapMountsTheScannerOverlay() {
+        val attempts = attempts(refusalStartsWait = false)
+        showScreen(ScreenVariant.PHONE, {
+            ActivityOverlayLayout {
+                SignIn(
+                    attempts,
+                    qrScannerContent = { onCode, onClose ->
+                        LabelScanner(onCode, onClose) { Text("Scanner preview mounted") }
+                    },
+                    cameraRequest = { onGranted, _ -> { onGranted() } },
+                )
+            }
+        }) {
+            compose.onNodeWithText(res.getString(R.string.sign_in_qr_scan)).performClick()
+            compose.onNodeWithText("Scanner preview mounted").assertExists()
+            compose.onNodeWithText(res.getString(R.string.scan_hint)).assertExists()
+            compose.onNodeWithContentDescription(res.getString(R.string.a11y_close_scanner)).assertExists()
         }
     }
 
@@ -120,6 +152,8 @@ class ScreenshotTest {
             for (option in listOf("Language", "System default", "English", "Português (Brasil)")) {
                 assertTrue("Account language option missing: $option", compose.onAllNodes(hasText(option)).fetchSemanticsNodes().isNotEmpty())
             }
+            assertTrue(compose.onAllNodes(hasText(res.getString(R.string.sign_in_qr_scan))).fetchSemanticsNodes().isEmpty())
+            assertTrue(compose.onAllNodes(hasText(res.getString(R.string.sign_in_qr_help_link))).fetchSemanticsNodes().isEmpty())
             captureScreen("account", variant)
         }
     }

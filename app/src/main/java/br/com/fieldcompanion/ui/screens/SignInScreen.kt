@@ -87,6 +87,12 @@ internal fun SignInScreen(
     onOpenOfflineSites: (() -> Unit)? = null,
     draft: SignInDraftViewModel = viewModel(),
     sessionGeneration: SessionGeneration? = credentials?.generation,
+    qrScannerContent: @Composable ((String) -> Unit, () -> Unit) -> Unit = { onCode, onClose ->
+        LabelScanner(onCode = onCode, onClose = onClose)
+    },
+    cameraRequest: @Composable (onGranted: () -> Unit, onDenied: () -> Unit) -> () -> Unit = { onGranted, onDenied ->
+        rememberCameraRequest(onGranted = onGranted, onDenied = onDenied)
+    },
 ) {
     var photoSettingsOpen by rememberSaveable { mutableStateOf(false) }
     var qrScannerOpen by remember { mutableStateOf(false) }
@@ -126,9 +132,9 @@ internal fun SignInScreen(
     val enabled = !testing && !signingIn && !busy && !cleanupRequired
     val destination = canonicalUrlOrNull(url)
     val usesSavedDestination = credentials?.url?.let(::canonicalUrlOrNull)?.let { it == destination } == true
-    val requestCamera = rememberCameraRequest(
-        onGranted = { qrScannerOpen = true },
-        onDenied = { feedback = res.getString(R.string.sign_in_qr_camera_denied); feedbackIsError = true },
+    val requestCamera = cameraRequest(
+        { qrScannerOpen = true },
+        { feedback = res.getString(R.string.sign_in_qr_camera_denied); feedbackIsError = true },
     )
 
     fun saveVerified(verified: NetBoxClient.VerifiedConnection) {
@@ -396,12 +402,14 @@ internal fun SignInScreen(
                 Button(onClick = { signInWithPassword() }, enabled = enabled && waitMillis == 0L) {
                     Text(stringResource(R.string.sign_in_submit))
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = requestCamera, enabled = enabled, modifier = Modifier.weight(1f)) {
-                        Text(stringResource(R.string.sign_in_qr_scan))
-                    }
-                    TextButton(onClick = { qrHelpOpen = true }, enabled = enabled, modifier = Modifier.weight(1f)) {
-                        Text(stringResource(R.string.sign_in_qr_help_link))
+                if (!signedIn) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = requestCamera, enabled = enabled, modifier = Modifier.weight(1f)) {
+                            Text(stringResource(R.string.sign_in_qr_scan))
+                        }
+                        TextButton(onClick = { qrHelpOpen = true }, enabled = enabled, modifier = Modifier.weight(1f)) {
+                            Text(stringResource(R.string.sign_in_qr_help_link))
+                        }
                     }
                 }
             }
@@ -442,8 +450,8 @@ internal fun SignInScreen(
     }
 
     if (qrScannerOpen && !signedIn && !cleanupRequired) {
-        LabelScanner(
-            onCode = { raw ->
+        qrScannerContent(
+            { raw ->
                 qrScannerOpen = false
                 when (val parsed = SignInQrCode.parse(raw)) {
                     is SignInQrCode.Password, is SignInQrCode.Token -> {
@@ -466,7 +474,7 @@ internal fun SignInScreen(
                     }
                 }
             },
-            onClose = { qrScannerOpen = false; draft.discardScannedCredential() },
+            { qrScannerOpen = false; draft.discardScannedCredential() },
         )
     }
 
