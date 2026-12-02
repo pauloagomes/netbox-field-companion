@@ -9,6 +9,7 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
 import br.com.fieldcompanion.AppLanguageChoice
@@ -213,6 +214,8 @@ class PtBrScreenshotTest {
             ) {
                 compose.waitForIdle()
                 assertNoKnownEnglishText()
+                compose.onNodeWithText(res.getString(R.string.app_full_name)).assertExists()
+                compose.onNodeWithText(res.getString(R.string.brand_notice)).assertExists()
                 for (option in listOf("Idioma", "Padrão do sistema", "English", "Português (Brasil)")) {
                     assertTrue("Account language option missing: $option", compose.onAllNodes(hasText(option)).fetchSemanticsNodes().isNotEmpty())
                 }

@@ -292,6 +292,10 @@ internal fun SignInScreen(
                 stringResource(R.string.settings_app_version, appVersion.first, appVersion.second),
                 style = MaterialTheme.typography.bodySmall,
             )
+            if (signedIn && !cleanupRequired) {
+                Text(stringResource(R.string.app_full_name), style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.brand_notice), style = MaterialTheme.typography.bodySmall)
+            }
             if (signedIn && !cleanupRequired && onSelectLanguage != null) {
                 AccountLanguagePicker(selected = selectedLanguage, onSelect = onSelectLanguage)
             }

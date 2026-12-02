@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Rename the app to RackTrail for NetBox (short name: RackTrail); update the in-app brand notice and documentation.
+
 ## [0.3.1] - 2026-12-02
 
 ### Changed
