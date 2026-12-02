@@ -4,13 +4,13 @@
 
 1. Set `VERSION_NAME` in `version.properties` to the next `MAJOR.MINOR.PATCH` version. Keep `MINOR` and `PATCH` between 0 and 99.
 2. Add a section for the new version to `CHANGELOG.md` and record the changes.
-3. Confirm that `versionCode` is higher than every APK already distributed in the same channel. Gradle calculates it as `MAJOR × 10000 + MINOR × 100 + PATCH`; for example, `0.2.0` produces `200` and `0.2.1` produces `201`.
+3. Confirm that `versionCode` is higher than every build already distributed in the same channel. Gradle calculates it as `MAJOR × 10000 + MINOR × 100 + PATCH`; for example, `0.2.0` produces `200` and `0.2.1` produces `201`.
 
 Android requires the same application ID and a compatible signing certificate to install an update. A debug APK updates only an installation signed with the same debug key. Updating an APK signed with another machine's key requires that key.
 
 ## GitHub Releases
 
-Field Companion is distributed through GitHub Releases. The workflow builds a signed APK. It attaches the files to an existing release for the tag or creates a draft for the owner to review and publish.
+GitHub Releases provides the installable signed APK. From 0.3.0 onward the workflow also builds a signed Android App Bundle (AAB) for Google Play. It attaches both files and their SHA-256 checksums to an existing release for the tag or creates a draft for the owner to review and publish. Tags before 0.3.0 still use the APK and its checksum only.
 
 Generate the release key once with the JDK's `keytool`. The PKCS12 keystore and private key use the same strong password.
 
@@ -43,20 +43,26 @@ keytool -list -v -storetype PKCS12 \
 
 Create an active tag ruleset targeting `v*`. Restrict creation, updates, and deletions. Use a bypass role held only by the repository owner (Repository admin for this personal repository).
 
-Once the version and changelog section are on `main`, create and push an annotated tag from that commit. Replace `0.2.0` with the version in `version.properties`.
+Once the version and changelog section are on `main`, create and push an annotated tag from that commit. Use the version in `version.properties`, for example `0.3.0`.
 
 ```sh
 git switch main
 git pull --ff-only
-git tag -a v0.2.0 -m "Field Companion 0.2.0"
-git push origin refs/tags/v0.2.0
+git tag -a v0.3.0 -m "Field Companion 0.3.0"
+git push origin refs/tags/v0.3.0
 ```
 
-To run the workflow manually, use **Actions → Signed Android release → Run workflow**, select `main`, and enter the existing tag. The verify job checks the tag against the version in the tagged commit, requires that commit to be in the history of `main`, and runs the JVM tests. The owner then approves the signing job. It builds that exact commit and verifies the APK certificate against `FC_RELEASE_CERT_SHA256`.
+To run the workflow manually, use **Actions → Signed Android release → Run workflow**, select `main`, and enter the existing tag. The verify job checks the tag against the version in the tagged commit, requires that commit to be in the history of `main`, and runs the JVM tests. The owner then approves the signing job. It builds that exact commit with the same release keystore for both formats. The signing job checks the APK's single signer and the signature on every AAB payload entry against `FC_RELEASE_CERT_SHA256`. It removes the temporary keystore before handing the verified files to the publish job.
 
-For a new draft, review the version notes, signing fingerprint, APK and `.sha256` file before publishing. For an existing release, the job checks completed assets by SHA-256, keeps matching files, and uploads missing files. It retries zero-byte uploads in GitHub’s `starter` state after checking the other files. A completed file with a different digest causes the job to fail. The release notes and publication status stay as they are.
+For a new draft, review the version notes and signing fingerprint and check the APK and AAB against their respective `.sha256` files before publishing. For an existing release, the job checks completed assets by SHA-256, keeps matching files, and uploads missing files. It retries zero-byte uploads in GitHub’s `starter` state after checking the other files. A completed file with a different digest causes the job to fail. The release notes and publication status stay as they are.
 
 The signing job retains its artifact for seven days. After it expires, run the entire workflow again for the same tag. This repeats verification and requires fresh approval for signing before publication. The publish job reuses any assets whose SHA-256 matches.
+
+## Google Play
+
+Enable [Play App Signing](https://developer.android.com/studio/publish/app-signing#app-signing-google-play) for the app and register the public certificate of the current release key as the upload certificate, if that is the key you choose for uploads. Download `field-companion-<version>.aab` and `field-companion-<version>.aab.sha256` from GitHub Releases. Verify the checksum (for example, `sha256sum -c field-companion-0.3.0.aab.sha256`), then upload the AAB to a Play Console testing track before promoting it. The workflow publishes only to GitHub.
+
+Google Play verifies the upload signature and signs the APKs it distributes with the Play app signing key. If that certificate differs from the one that signs the GitHub APKs, Android treats installations from the two channels as signed by different keys and will reject an in-place update across channels.
 
 ## Local signing
 
@@ -67,7 +73,7 @@ Provide these four environment variables, or the same entries in a Git-ignored `
 - `FC_KEY_ALIAS` — key alias
 - `FC_KEY_PASSWORD` — key password
 
-Run `./gradlew :app:assembleRelease`. If signing configuration is incomplete, Gradle warns and creates `app-release-unsigned.apk`, which must be signed before installation. To use the standard local Android debug keystore for a debug build, run:
+Run `./gradlew :app:assembleRelease :app:bundleRelease`. If signing configuration is incomplete, Gradle warns and creates an unsigned APK (`app-release-unsigned.apk`) and an unsigned AAB (`app-release.aab`). To use the standard local Android debug keystore for a debug build, run:
 
 ```sh
 FC_DEBUG_KEYSTORE="$HOME/.android/debug.keystore" ./gradlew :app:assembleDebug

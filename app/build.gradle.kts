@@ -119,8 +119,9 @@ ksp {
 }
 
 if (android.signingConfigs.findByName("release") == null) {
-    tasks.matching { it.name == "assembleRelease" }.configureEach {
-        doFirst { logger.warn("APK de release sem assinatura. Configure as quatro opções FC_KEYSTORE_* / FC_KEY_* para assiná-lo.") }
+    tasks.matching { it.name == "assembleRelease" || it.name == "bundleRelease" }.configureEach {
+        val artifact = if (name == "assembleRelease") "APK" else "AAB"
+        doFirst { logger.warn("$artifact de release sem assinatura. Configure as quatro opções FC_KEYSTORE_* / FC_KEY_* para assiná-lo.") }
     }
 }
 
