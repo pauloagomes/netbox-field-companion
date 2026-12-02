@@ -10,12 +10,12 @@ Referências: `RFC-NetBox-Field-Companion.md` (v0.2) e o protótipo clicável em
 
 ## 1. Como abrir
 
-1. Android Studio Ladybug (2024.2) ou mais novo, JDK 17, Android SDK 35.
+1. Android Studio Meerkat 2024.3.1 Patch 1 ou mais novo, JDK 17, Android SDK 36.
 2. *File › Open* → pasta do projeto. O Studio usa o Gradle 8.11.1 do wrapper.
 3. Pelo terminal: `./gradlew :core:test :app:assembleDebug :app:lintDebug`.
 4. Rode no emulador ou no aparelho. O app abre na aba **Find** com dados de exemplo.
 
-Versões (em `gradle/libs.versions.toml`): AGP 8.7.3, Kotlin 2.1.0, Compose BOM 2024.12.01, Navigation 2.8.5, Coroutines 1.9.0. Armazenamento local: Room 2.6.1 (KSP 2.1.0-1.0.29), SQLCipher `sqlcipher-android` 4.13.0, androidx.sqlite 2.4.0, WorkManager 2.10.5. Testes instrumentados: androidx.test runner 1.6.2 e ext-junit 1.2.1.
+Versões (em `gradle/libs.versions.toml`): AGP 8.9.1, Kotlin 2.1.0, Compose BOM 2024.12.01, Navigation 2.8.5, Coroutines 1.9.0. Armazenamento local: Room 2.6.1 (KSP 2.1.0-1.0.29), SQLCipher `sqlcipher-android` 4.13.0, androidx.sqlite 2.4.0, WorkManager 2.10.5. Testes instrumentados: androidx.test runner 1.6.2 e ext-junit 1.2.1.
 
 ### Módulos
 - `:core`: Kotlin puro. Contrato `FieldRepository`, modelos e repositório de exemplo, com testes (`./gradlew :core:test`). Roda em qualquer JVM, inclusive em máquinas ARM, onde o AAPT2 do Android não roda.

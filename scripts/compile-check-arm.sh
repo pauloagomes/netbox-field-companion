@@ -28,8 +28,8 @@ if [[ ! -x "$JAVA_HOME/bin/java" ]]; then
     echo "JAVA_HOME must point to a JDK 17 installation (expected bin/java)." >&2
     exit 1
 fi
-if [[ ! -f "$ANDROID_HOME/platforms/android-35/android.jar" ]]; then
-    echo "ANDROID_HOME must contain Android SDK platform 35 (platforms/android-35/android.jar)." >&2
+if [[ ! -f "$ANDROID_HOME/platforms/android-36/android.jar" ]]; then
+    echo "ANDROID_HOME must contain Android SDK platform 36 (platforms/android-36/android.jar)." >&2
     exit 1
 fi
 cd "$project"
@@ -83,7 +83,7 @@ if [[ ! -x "$kotlinc" ]]; then
     echo "KOTLINC must point to an executable Kotlin 2.1.0 compiler." >&2
     exit 1
 fi
-base="$ANDROID_HOME/platforms/android-35/android.jar:core/build/classes/kotlin/main:netbox/build/classes/kotlin/main"
+base="$ANDROID_HOME/platforms/android-36/android.jar:core/build/classes/kotlin/main:netbox/build/classes/kotlin/main"
 # AAPT2 does not run on ARM, so R.java is never generated here. Write a stand-in with the same
 # resource names (ids are dummies) so code that uses R.string, R.plurals… still type-checks.
 python3 - "$scratch/rsrc/br/com/fieldcompanion" <<'PY'

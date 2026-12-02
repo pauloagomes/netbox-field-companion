@@ -10,7 +10,7 @@ Thanks for helping improve Field Companion. By participating, you agree to follo
 
 ## Build and tests
 
-Use JDK 17 and Android SDK 35. Set `JAVA_HOME` and `ANDROID_HOME`, then run the checks relevant to your change:
+Use JDK 17 and Android SDK 36. Set `JAVA_HOME` and `ANDROID_HOME`, then run the checks relevant to your change:
 
 ```sh
 ./gradlew :core:test :netbox:test :app:assembleDebug :app:lintDebug
