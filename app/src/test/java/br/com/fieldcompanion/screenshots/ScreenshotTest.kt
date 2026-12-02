@@ -86,7 +86,9 @@ class ScreenshotTest {
     @Test fun signIn() = ScreenVariant.entries.forEach { variant ->
         val attempts = attempts(refusalStartsWait = false)
         showScreen(variant, { SignIn(attempts) }) {
-            compose.waitForIdle()
+            val scan = res.getString(R.string.sign_in_qr_scan)
+            compose.waitUntil(5_000) { compose.onAllNodes(hasText(scan)).fetchSemanticsNodes().isNotEmpty() }
+            assertTrue(compose.onAllNodes(hasText(res.getString(R.string.sign_in_qr_help_link))).fetchSemanticsNodes().isNotEmpty())
             captureScreen("sign-in", variant)
         }
     }

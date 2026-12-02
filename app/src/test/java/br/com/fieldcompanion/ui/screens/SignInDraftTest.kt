@@ -13,6 +13,7 @@ import androidx.lifecycle.lifecycleScope
 import br.com.fieldcompanion.data.local.InMemoryPendingTokenRevocations
 import br.com.fieldcompanion.data.local.SignInAttempts
 import br.com.fieldcompanion.data.local.SignInCooldown
+import br.com.fieldcompanion.data.scan.SignInQrCode
 import br.com.fieldcompanion.netbox.NetBoxClient
 import br.com.fieldcompanion.ui.theme.FieldTheme
 import org.junit.Assert.assertEquals
@@ -66,7 +67,6 @@ class SignInDraftTest {
                 original.username.value = "example-user"
                 original.token.value = token
             }
-            compose.waitForIdle()
             val saved = Bundle()
             activity.saveInstanceState(saved)
             assertNoSecrets(saved, password, token)
@@ -87,6 +87,37 @@ class SignInDraftTest {
             } finally {
                 fresh.pause().stop().destroy()
             }
+        } finally {
+            activity.pause().stop().destroy()
+        }
+    }
+
+
+    @Test fun scannedPasswordIsRetainedOnlyInTheActivityViewModelAndDiscardClearsIt() {
+        val activity = Robolectric.buildActivity(DraftActivity::class.java).setup()
+        try {
+            val draft = activity.get().draft
+            val scanned = SignInQrCode.parse(
+                "nfc-login:v1?url=https%3A%2F%2Fnetbox.example.com&user=field.user&password=fixture-secret",
+            )
+            draft.applyScanned(scanned)
+            val saved = Bundle()
+            activity.saveInstanceState(saved)
+            assertNoSecrets(saved, "fixture-secret")
+            activity.recreate()
+            compose.waitForIdle()
+            assertSame(draft, activity.get().draft)
+            assertEquals("fixture-secret", activity.get().draft.password.value)
+            val fresh = Robolectric.buildActivity(DraftActivity::class.java).setup(saved)
+            try {
+                assertEquals("", fresh.get().draft.password.value)
+                assertFalse(fresh.get().draft.hasScannedCredential)
+            } finally {
+                fresh.pause().stop().destroy()
+            }
+            activity.get().draft.discardScannedCredential()
+            assertEquals("", activity.get().draft.password.value)
+            assertFalse(activity.get().draft.hasScannedCredential)
         } finally {
             activity.pause().stop().destroy()
         }

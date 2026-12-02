@@ -3,6 +3,9 @@
 ## [Unreleased]
 
 ### Added
+- Scan an in-app sign-in QR code for an HTTPS NetBox URL and credentials, with offline creation instructions and a certificate-trust flow that does not send a password before acceptance. (#8)
+
+### Added
 - The release workflow verifies and attaches the signed APK and checksum to an existing GitHub Release, or creates a draft with the version notes and certificate fingerprint.
 
 ### Fixed (offline trace and downloads)

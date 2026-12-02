@@ -429,4 +429,19 @@
     <string name="download_notification_starting">Iniciando…</string>
     <string name="download_notification_batch_progress">Atualizando o site %1$d de %2$d · %3$d%%</string>
     <string name="download_notification_progress">Etapa %1$d de %2$d · %3$d%%</string>
+    <string name="sign_in_qr_scan">Ler QR code</string>
+    <string name="sign_in_qr_help_link">Como criar um QR code</string>
+    <string name="sign_in_qr_camera_denied">O acesso à câmera foi negado. Informe seus dados ou permita o acesso à câmera nas Configurações.</string>
+    <string name="sign_in_qr_scanned">QR code lido. Confira os dados e toque em Entrar ou Salvar.</string>
+    <string name="sign_in_qr_host">Host do NetBox: %1$s</string>
+    <string name="sign_in_qr_invalid">Este QR code de acesso é inválido. Confira o formato e tente novamente.</string>
+    <string name="sign_in_qr_too_large">Este QR code de acesso é muito grande.</string>
+    <string name="sign_in_qr_https_required">O QR code de acesso precisa usar uma URL HTTPS do NetBox.</string>
+    <string name="sign_in_qr_help_title">Criar um QR code de acesso</string>
+    <string name="sign_in_qr_help_body">Crie o código em um dispositivo confiável e leia-o aqui. A leitura apenas preenche o formulário; nada é enviado até você tocar em Entrar ou Salvar. O app não cria QR codes nem mostra suas credenciais.</string>
+    <string name="sign_in_qr_help_password_format">nfc-login:v1?url=&lt;url-https-codificada&gt;&amp;user=&lt;usuario-codificado&gt;&amp;password=&lt;senha-codificada&gt;</string>
+    <string name="sign_in_qr_help_token_format">nfc-login:v1?url=&lt;url-https-codificada&gt;&amp;token=&lt;token-codificado&gt;</string>
+    <string name="sign_in_qr_help_warning">Nunca use um gerador de QR code online. Prefira um token com validade. Apague a imagem após o uso: um QR code impresso é uma credencial.</string>
+    <string name="sign_in_qr_readme_link">Abrir o guia no README</string>
+    <string name="sign_in_qr_readme_url">https://github.com/pauloagomes/netbox-field-companion#create-a-sign-in-qr-code</string>
 </resources>
