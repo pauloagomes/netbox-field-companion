@@ -12,6 +12,7 @@
 
 - Release verification caches Gradle dependencies and retries once after a transient Maven Central HTTP error.
 - The full-screen map window test checks the displayed dialog's layout parameters on Android 16.
+- Emulator CI cold-boots a fresh device and waits for Android system services before starting instrumented tests.
 
 ## [0.3.0] - 2026-12-02
 
