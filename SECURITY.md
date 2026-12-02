@@ -1,4 +1,4 @@
-# Security policy
+# RackTrail for NetBox security policy
 
 ## Supported versions
 

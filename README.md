@@ -1,6 +1,6 @@
-# Field Companion — Android app for NetBox field technicians
+# RackTrail for NetBox — Android app for NetBox field technicians
 
-Field Companion helps field technicians find NetBox devices, racks, connections, and floor-plan locations from an Android phone. It supports online inventory access, encrypted offline site copies, cable traces, on-demand pings through an optional NetBox plugin, and photo attachments for devices and racks. See the [RFC](docs/RFC-NetBox-Field-Companion.md) and the [interactive prototype](docs/prototipo-field-companion.html) for the original design references.
+RackTrail helps field technicians find NetBox devices, racks, connections, and floor-plan locations from an Android phone. It supports online inventory access, encrypted offline site copies, cable traces, on-demand pings through an optional NetBox plugin, and photo attachments for devices and racks. The app was previously called **NetBox Field Companion**. See the [RFC](docs/RFC-NetBox-Field-Companion.md) and the [interactive prototype](docs/prototipo-field-companion.html) for the original design references.
 
 **Screenshots**
 
@@ -54,7 +54,7 @@ Check that both commands succeed and that the signer certificate's SHA-256 diges
 
 This project is licensed under the Apache License 2.0; see [LICENSE](LICENSE) and [NOTICE](NOTICE).
 
-Works with NetBox. NetBox is a registered trademark of NetBox Labs, Inc. Field Companion is an independent app and is not affiliated with, sponsored or endorsed by NetBox Labs.
+Works with NetBox. NetBox is a registered trademark of NetBox Labs, Inc. RackTrail is an independent app and is not affiliated with, sponsored or endorsed by NetBox Labs.
 
 For the original Portuguese documentation, see [docs/README.pt-BR.md](docs/README.pt-BR.md).
 
@@ -103,7 +103,7 @@ core/src/main/kotlin/br/com/fieldcompanion/
 core/src/testFixtures/kotlin/…/local/LocalStoreContractTest.kt   # Shared LocalStore scenarios
 app/src/main/java/br/com/fieldcompanion/
 ├── FieldCompanionApp.kt            # Repository wiring, RoomLocalStore, and WorkManager
-├── MainActivity.kt                 # Hosts the Field Companion app
+├── MainActivity.kt                 # Hosts the RackTrail app
 ├── store/                          # RoomLocalStore (Room + SQLCipher), DAO, entities, Keystore key
 ├── work/SiteDownloadWorker.kt      # Site download through WorkManager
 └── ui/

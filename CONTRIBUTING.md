@@ -1,6 +1,6 @@
-# Contributing to Field Companion
+# Contributing to RackTrail for NetBox
 
-Thanks for helping improve Field Companion. By participating, you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+Thanks for helping improve RackTrail for NetBox. By participating, you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Before you start
 

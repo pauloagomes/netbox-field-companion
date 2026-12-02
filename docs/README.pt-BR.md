@@ -1,4 +1,8 @@
-# Field Companion — interface (handoff para desenvolvimento)
+# RackTrail for NetBox — interface
+
+O app antes se chamava **NetBox Field Companion**.
+
+Compatível com NetBox. NetBox é uma marca registrada da NetBox Labs, Inc. RackTrail é um aplicativo independente e não é afiliado, patrocinado nem endossado pela NetBox Labs.
 
 App Android (Kotlin + Jetpack Compose) para técnicos de campo localizarem dispositivos, racks, cabos e pontos nas plantas do NetBox. Esta entrega é **a interface completa com dados de exemplo**. Falta ligar ao NetBox, ao plugin netbox-map e ao armazenamento offline.
 

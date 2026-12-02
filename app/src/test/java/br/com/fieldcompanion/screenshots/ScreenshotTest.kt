@@ -233,6 +233,8 @@ class ScreenshotTest {
         val attempts = attempts(refusalStartsWait = false)
         showScreen(variant, { SignIn(attempts, credentials = SAVED_ACCOUNT, signedIn = true) }) {
             compose.waitForIdle()
+            compose.onNodeWithText(res.getString(R.string.app_full_name)).assertExists()
+            compose.onNodeWithText(res.getString(R.string.brand_notice)).assertExists()
             for (option in listOf("Language", "System default", "English", "Português (Brasil)")) {
                 assertTrue("Account language option missing: $option", compose.onAllNodes(hasText(option)).fetchSemanticsNodes().isNotEmpty())
             }

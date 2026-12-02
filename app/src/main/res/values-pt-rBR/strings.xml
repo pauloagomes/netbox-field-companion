@@ -1,7 +1,9 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
     <!-- General -->
-    <string name="app_name">Field Companion</string>
+    <string name="app_name">RackTrail</string>
+    <string name="app_full_name">RackTrail for NetBox</string>
+    <string name="brand_notice">Compatível com NetBox. NetBox é uma marca registrada da NetBox Labs, Inc. RackTrail é um aplicativo independente e não é afiliado, patrocinado nem endossado pela NetBox Labs.</string>
     <string name="sync_today">Hoje %1$s</string>
     <string name="sync_yesterday">Ontem %1$s</string>
     <string name="sync_date">%1$s %2$s</string>

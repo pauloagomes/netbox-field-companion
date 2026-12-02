@@ -1,4 +1,4 @@
-# Releasing Field Companion
+# Releasing RackTrail for NetBox
 
 ## Update the version
 
@@ -48,7 +48,7 @@ Once the version and changelog section are on `main`, create and push an annotat
 ```sh
 git switch main
 git pull --ff-only
-git tag -a v0.3.0 -m "Field Companion 0.3.0"
+git tag -a v0.3.0 -m "RackTrail 0.3.0"
 git push origin refs/tags/v0.3.0
 ```
 
