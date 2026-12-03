@@ -60,6 +60,10 @@ The signing job retains its artifact for seven days. After it expires, run the e
 
 ## Google Play
 
+The release build requests `SYMBOL_TABLE` native debug symbols so Android Gradle Plugin can add symbol data supplied by native dependencies to the App Bundle. This is the smaller symbol level; `FULL` would include debug information when available. On the v0.3.2 dependency set, the five native libraries from AndroidX Graphics, CameraX, ML Kit, and SQLCipher were already stripped: they contained no `.symtab` or `.debug_*` sections. Gradle also reports that it cannot strip these prebuilt libraries. As a result, the built AAB has no `BUNDLE-METADATA/com.android.tools.build.debugsymbols/` entries, so this setting alone may not clear Play Console's warning. Do not add fabricated symbols or modify vendor binaries; recheck the warning after uploading the AAB.
+
+For the v0.3.2 baseline and the symbol-configured build, the unsigned AAB was 26,898,322 and 26,898,321 bytes, respectively; the signed universal APK generated with Bundletool 1.18.1 was 47,934,401 bytes in both cases. These local measurements show no increase in either artifact; Play's delivered split APK sizes can differ.
+
 Enable [Play App Signing](https://developer.android.com/studio/publish/app-signing#app-signing-google-play) for the app and register the public certificate of the current release key as the upload certificate, if that is the key you choose for uploads. Download `field-companion-<version>.aab` and `field-companion-<version>.aab.sha256` from GitHub Releases. Verify the checksum (for example, `sha256sum -c field-companion-0.3.0.aab.sha256`), then upload the AAB to a Play Console testing track before promoting it. The workflow publishes only to GitHub.
 
 Google Play verifies the upload signature and signs the APKs it distributes with the Play app signing key. If that certificate differs from the one that signs the GitHub APKs, Android treats installations from the two channels as signed by different keys and will reject an in-place update across channels.

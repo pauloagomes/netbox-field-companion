@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Configure release App Bundles to include native debug symbol tables when supplied by prebuilt dependencies.
+
 ## [0.3.2] - 2026-12-03
 
 ### Changed
