@@ -275,7 +275,7 @@ jobs:
           if [[ -z "$release_id" ]]; then
             gh release create "$TAG_NAME" "${assets[@]}" \
               --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
-              --title "Field Companion $TAG_NAME" \
+              --title "RackTrail $TAG_NAME" \
               --notes-file "$bundle/field-companion-release-notes.md"
             exit
           fi
